@@ -1,0 +1,54 @@
+import express from "express";
+import type { NextFunction, Request, Response } from "express";
+import cors from "cors";
+import helmet from "helmet";
+import { ZodError } from "zod";
+import userRoutes from "./modules/users/user.routes.js";
+
+import { env } from "./config/env.js";
+import { redis } from "./config/redis.js";
+
+const app = express();
+redis.connect();
+
+/* Security */
+app.use(helmet());
+
+/* CORS */
+app.use(
+  cors({
+    origin: env.CORS_ORIGIN,
+    credentials: true,
+  }),
+);
+
+/* Body parsers */
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+/* Routes */
+app.use("/api/v3/auth", userRoutes);
+
+/* Error handler */
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof ZodError) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid request data",
+      errors: err.flatten().fieldErrors,
+    });
+  }
+
+  const message =
+    err instanceof Error ? err.message : "Internal server error";
+  return res.status(500).json({
+    success: false,
+    message,
+  });
+});
+
+app.listen(env.PORT, () => {
+  console.log(`Server running on http://localhost:${env.PORT}`);
+});
+
+export default app;
