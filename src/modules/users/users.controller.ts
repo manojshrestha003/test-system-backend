@@ -1,7 +1,10 @@
 import type { Request, Response } from "express";
 import argon2 from "argon2";
-import { createUserSchema, verifyEmailSchema, loginSchema, updateUserSchema, userIdSchema, updateUserStatusSchema, forgotPasswordSchema, resetPasswordSchema, changePasswordSchema } from "./user.schema.js";
-import { createUser, loginUser, updateUser, getAllUsers, updateUserStatus, deleteUser, requestPasswordReset, resetPassword, changePassword } from "./user.service.js";
+import { createUserSchema, verifyEmailSchema, loginSchema, updateUserSchema, 
+    userIdSchema, updateUserStatusSchema, forgotPasswordSchema, resetPasswordSchema, 
+    changePasswordSchema } from "./user.schema.js";
+import { createUser, loginUser, updateUser, getAllUsers, updateUserStatus, 
+    deleteUser, requestPasswordReset, resetPassword, changePassword } from "./user.service.js";
 import { verifyEmail } from "../../services/verifyEmail.service.js";
 import { signAuthToken } from "../../utils/jwt.js";
 

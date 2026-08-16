@@ -8,10 +8,7 @@ export async function authenticate(
   next: NextFunction,
 ) {
   try {
-    const authorization =
-      req.headers.authorization;
-
-    console.log(authorization)
+    const authorization = req.headers.authorization;
 
     if (!authorization) {
       return res.status(401).json({
@@ -35,7 +32,6 @@ export async function authenticate(
 
     const payload =
       await veryfyToken(token);
-    console.log(payload)
 
     if (
       typeof payload.sub !== "string" ||
