@@ -4,9 +4,10 @@
   "description": "",
   "main": "src/index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "start": "node src/index.js",
+  "dev": "tsx watch src/index.ts",
+  "build": "tsc --noEmit",
+  "start": "tsx src/index.ts",
+
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
