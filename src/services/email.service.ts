@@ -43,3 +43,36 @@ export async function sendVerificationEmail({
     throw new Error("Could not send verification email. Please try again later.");
   }
 }
+
+interface SendPasswordResetEmailInput {
+  to: string;
+  otp: string;
+}
+
+export async function sendPasswordResetEmail({
+  to,
+  otp,
+}: SendPasswordResetEmailInput): Promise<void> {
+  try {
+    await transporter.sendMail({
+      from: env.EMAIL_FROM,
+      to,
+      subject: "Reset your password",
+      text: `Your password reset OTP is ${otp}. It expires in 10 minutes.`,
+      html: `
+        <div style="font-family: Arial, sans-serif; padding: 20px;">
+          <h2>Reset your password</h2>
+          <p>Use the following OTP to reset your password:</p>
+          <h1 style="letter-spacing: 4px; color: #4A90E2;">${otp}</h1>
+          <p>This OTP will expire in 10 minutes.</p>
+          <p>If you did not request this, please ignore this email.</p>
+        </div>
+      `,
+    });
+  } catch (error) {
+    console.error(`Failed to send password reset email to ${to}:`, error);
+    throw new Error("Could not send password reset email. Please try again later.");
+  }
+}
+
+

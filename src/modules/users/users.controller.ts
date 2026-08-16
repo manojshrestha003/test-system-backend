@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import argon2 from "argon2";
-import { createUserSchema, verifyEmailSchema, loginSchema, updateUserSchema, userIdSchema } from "./user.schema.js";
-import { createUser, loginUser, updateUser, getAllUsers } from "./user.service.js";
+import { createUserSchema, verifyEmailSchema, loginSchema, updateUserSchema, userIdSchema, updateUserStatusSchema, forgotPasswordSchema, resetPasswordSchema, changePasswordSchema } from "./user.schema.js";
+import { createUser, loginUser, updateUser, getAllUsers, updateUserStatus, deleteUser, requestPasswordReset, resetPassword, changePassword } from "./user.service.js";
 import { verifyEmail } from "../../services/verifyEmail.service.js";
 import { signAuthToken } from "../../utils/jwt.js";
 
@@ -15,7 +15,6 @@ export  async function createUserController(req: Request, res: Response){
        name: data.name,
        email: data.email,
        passwordHash,
-       ...(data.role ? { role: data.role } : {}),
     })
 
     return res.status(otpResent ? 200 : 201).json({
@@ -74,5 +73,73 @@ export async function getAllUsersController(_req: Request, res: Response){
         success: true,
         message: "Users fetched successfully",
         data: { users }
+    });
+}
+
+export async function updateUserStatusController(req: Request, res: Response){
+    const { id } = userIdSchema.parse(req.params);
+
+    const { status } = updateUserStatusSchema.parse(req.body);
+
+    const user = await updateUserStatus(id, status);
+
+    return res.status(200).json({
+        success: true,
+        message: "User status updated successfully",
+        data: { user }
+    });
+}
+
+export async function deleteUserController(req: Request, res: Response){
+    const { id } = userIdSchema.parse(req.params);
+
+    if (req.user?.id === id) {
+        return res.status(400).json({
+            success: false,
+            message: "You cannot delete your own account",
+        });
+    }
+
+    const user = await deleteUser(id);
+
+    return res.status(200).json({
+        success: true,
+        message: "User deleted successfully",
+        data: { user }
+    });
+}
+
+export async function forgotPasswordController(req: Request, res: Response){
+    const { email } = forgotPasswordSchema.parse(req.body);
+
+    await requestPasswordReset(email);
+
+    return res.status(200).json({
+        success: true,
+        message: "If the email exists, a password reset OTP has been sent.",
+    });
+}
+
+export async function resetPasswordController(req: Request, res: Response){
+    const { email, otp, newPassword } = resetPasswordSchema.parse(req.body);
+
+    const user = await resetPassword(email, otp, newPassword);
+
+    return res.status(200).json({
+        success: true,
+        message: "Password reset successfully",
+        data: { user }
+    });
+}
+
+export async function changePasswordController(req: Request, res: Response){
+    const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
+
+    const user = await changePassword(req.user!.id, currentPassword, newPassword);
+
+    return res.status(200).json({
+        success: true,
+        message: "Password changed successfully",
+        data: { user }
     });
 }

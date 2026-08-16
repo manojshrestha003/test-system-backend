@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import { loginSchema, updateUserSchema } from "./user.schema.js";
+import { loginSchema, updateUserSchema, updateUserStatusSchema } from "./user.schema.js";
 export  type  UserRole = "ADMIN" |"STUDENT";
 
 export type UserStatus =
@@ -17,3 +17,5 @@ export type UserStatus =
 export type LoginInput = z.infer<typeof loginSchema>
 
 export type UpdateUserInput = z.infer<typeof updateUserSchema>
+
+export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>

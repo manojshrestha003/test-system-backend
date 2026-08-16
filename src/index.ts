@@ -7,6 +7,7 @@ import userRoutes from "./modules/users/user.routes.js";
 
 import { env } from "./config/env.js";
 import { redis } from "./config/redis.js";
+import { AppError } from "./utils/appError.js";
 
 const app = express();
 redis.connect();
@@ -39,9 +40,10 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     });
   }
 
+  const statusCode = err instanceof AppError ? err.statusCode : 500;
   const message =
     err instanceof Error ? err.message : "Internal server error";
-  return res.status(500).json({
+  return res.status(statusCode).json({
     success: false,
     message,
   });

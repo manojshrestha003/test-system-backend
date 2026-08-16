@@ -1,4 +1,3 @@
-import { PassThrough } from "node:stream";
 import { z } from "zod";
 
 export const createUserSchema = z.object({
@@ -49,6 +48,10 @@ export const userIdSchema = z.object({
   id: z.string().uuid(),
 });
 
+export const updateUserStatusSchema = z.object({
+  status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED"]),
+});
+
 export const verifyEmailSchema = z.object({
   email: z
     .string()
@@ -71,3 +74,39 @@ export const loginSchema  = z.object({
     .string()
     .min(1, "password is required")
 })
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Invalid email address")
+    .transform((email) => email.toLowerCase()),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Invalid email address")
+    .transform((email) => email.toLowerCase()),
+
+  otp: z
+    .string()
+    .trim()
+    .min(6, "OTP must be at least 6 characters")
+    .max(6, "OTP must be at most 6 characters"),
+
+  newPassword: z
+    .string()
+    .min(8, "Password must contain at least 8 characters")
+    .max(100),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+
+  newPassword: z
+    .string()
+    .min(8, "Password must contain at least 8 characters")
+    .max(100),
+});

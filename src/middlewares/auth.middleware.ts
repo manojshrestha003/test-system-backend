@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import {veryfyToken } from "../utils/jwt.js";
 
+
 export async function authenticate(
   req: Request,
   res: Response,
@@ -59,3 +60,4 @@ export async function authenticate(
     });
   }
 }
+
