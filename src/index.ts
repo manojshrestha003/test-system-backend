@@ -5,7 +5,7 @@ import helmet from "helmet";
 import { ZodError } from "zod";
 import userRoutes from "./modules/users/user.routes.js";
 import categoryRoutes from "./modules/categories/category.routes.js";
-
+import questionSetRoutes from "./modules/questionsets/questionSet.route.js"
 import { env } from "./config/env.js";
 import { redis } from "./config/redis.js";
 import { AppError } from "./utils/appError.js";
@@ -31,7 +31,7 @@ app.use(express.urlencoded({ extended: true }));
 /* Routes */
 app.use("/api/v3/auth", userRoutes);
 app.use("/api/v3/categories", categoryRoutes);
-
+app.use("/api/v3/question-sets", questionSetRoutes)
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ZodError) {
