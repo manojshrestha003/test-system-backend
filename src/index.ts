@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { ZodError } from "zod";
 import userRoutes from "./modules/users/user.routes.js";
+import categoryRoutes from "./modules/categories/category.routes.js";
 
 import { env } from "./config/env.js";
 import { redis } from "./config/redis.js";
@@ -29,6 +30,7 @@ app.use(express.urlencoded({ extended: true }));
 
 /* Routes */
 app.use("/api/v3/auth", userRoutes);
+app.use("/api/v3/categories", categoryRoutes);
 
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

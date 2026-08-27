@@ -1,0 +1,88 @@
+import type { Request, Response } from "express";
+
+import {
+  createCategorySchema,
+  updateCategorySchema,
+  categoryIdSchema,
+} from "./category.schema.js";
+import {
+  createCategory,
+  getAllCategories,
+  getCategoryById,
+  updateCategory,
+  deleteCategory,
+} from "./category.service.js";
+
+export async function createCategoryController(
+  req: Request,
+  res: Response,
+) {
+  const data = createCategorySchema.parse(req.body);
+
+  const category = await createCategory(data);
+
+  return res.status(201).json({
+    success: true,
+    message: "Category created successfully",
+    data: { category },
+  });
+}
+
+export async function getAllCategoriesController(
+  _req: Request,
+  res: Response,
+) {
+  const categories = await getAllCategories();
+
+  return res.status(200).json({
+    success: true,
+    message: "Categories fetched successfully",
+    data: { categories },
+  });
+}
+
+export async function getCategoryByIdController(
+  req: Request,
+  res: Response,
+) {
+  const { id } = categoryIdSchema.parse(req.params);
+
+  const category = await getCategoryById(id);
+
+  return res.status(200).json({
+    success: true,
+    message: "Category fetched successfully",
+    data: { category },
+  });
+}
+
+export async function updateCategoryController(
+  req: Request,
+  res: Response,
+) {
+  const { id } = categoryIdSchema.parse(req.params);
+  const data = updateCategorySchema.parse(req.body);
+
+  const category = await updateCategory(id, data);
+
+  return res.status(200).json({
+    success: true,
+    message: "Category updated successfully",
+    data: { category },
+  });
+}
+
+export async function deleteCategoryController(
+  req: Request,
+  res: Response,
+) {
+  const { id } = categoryIdSchema.parse(req.params);
+
+  const category = await deleteCategory(id);
+
+  return res.status(200).json({
+    success: true,
+    message: "Category deleted successfully",
+    data: { category },
+  });
+}

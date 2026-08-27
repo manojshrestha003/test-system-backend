@@ -1,5 +1,5 @@
 
-import { pgTable, pgEnum, uuid, varchar, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, uuid, varchar, timestamp, boolean, text} from "drizzle-orm/pg-core";
 
 export const userRoleEnum =  pgEnum("user_role", [
     "ADMIN", 
@@ -61,3 +61,33 @@ export const users = pgTable("users", {
 
         
 })
+
+//Category Schema
+
+export const categories = pgTable("categories", {
+  id: uuid("id")
+    .defaultRandom()
+    .primaryKey(),
+
+  name: varchar("name", {
+    length: 100,
+  }).notNull().unique(),
+
+  description: text("description"),
+
+  isActive: boolean("is_active")
+    .default(true)
+    .notNull(),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+
+  updatedAt: timestamp("updated_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+});
