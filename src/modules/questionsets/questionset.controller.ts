@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
-import { createQuestionSet, getAllQuestionSets, getQuestionSetById } from "./questions.service.js";
-import { createQuestionSetSchema } from "./questionSet.schema.js";
+import { createQuestionSet, getAllQuestionSets, getQuestionSetById,
+     updateQuestionSet, deleteQuestionSet, updateStatus } from "./questions.service.js";
+import { createQuestionSetSchema, updateQuestionSetSchema,
+     questionSetIdParamSchema } from "./questionSet.schema.js";
 
 const createQuestionSetController  = async(req: Request, res: Response) =>{
     const data = createQuestionSetSchema.parse(req.body)
@@ -26,7 +28,7 @@ const getAllQuestionsetController = async (req: Request, res: Response) =>{
 }
 
 const getQuestionSetByIdController = async (req: Request, res: Response) =>{
-    const { questionSetId } = req.params;
+    const { questionSetId } = questionSetIdParamSchema.parse(req.params);
     
     const questionSet = await getQuestionSetById(questionSetId);
 
@@ -37,4 +39,46 @@ const getQuestionSetByIdController = async (req: Request, res: Response) =>{
     })
 }
 
-export {createQuestionSetController, getAllQuestionsetController, getQuestionSetByIdController}
+const updateQuestionsetController = async (req: Request, res: Response) =>{
+    const { questionSetId } = questionSetIdParamSchema.parse(req.params);
+
+    const data = updateQuestionSetSchema.parse(req.body);
+
+    const questionSet = await updateQuestionSet(questionSetId, data);
+
+    return res.status(200).json({
+        success: true,
+        message: "Questionset updated successfully",
+        data: {questionSet}
+    })
+}
+
+const deleteQUestionSetController =  async(req:Request, res: Response)=>{   
+    const { questionSetId } = questionSetIdParamSchema.parse(req.params);
+    
+      const question = await deleteQuestionSet(questionSetId);
+    
+      return res.status(200).json({
+        success: true,
+        message: "Question set  deleted successfully",
+        data: {  question},
+      });
+
+}
+
+const updateStatusController = async (req: Request, res: Response) =>{
+    const {questionSetId} = questionSetIdParamSchema.parse(req.params)
+
+    const questionSet =  await updateStatus(questionSetId)
+
+    return res.status(200).json({
+        status: true,
+        message:"Deactivated  successfully",
+        data: {questionSet}
+    })
+
+}
+
+export {createQuestionSetController, getAllQuestionsetController, 
+    getQuestionSetByIdController, updateQuestionsetController, 
+    deleteQUestionSetController, updateStatusController}

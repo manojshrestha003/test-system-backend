@@ -1,4 +1,4 @@
-import {and, eq, ne} from "drizzle-orm"
+import {and, eq, ne, type Update} from "drizzle-orm"
 import { db } from "../../config/db.js";
 import { questionSets, categories } from "../../db/schema.js";
 import { AppError } from "../../utils/appError.js";
@@ -96,4 +96,126 @@ const getQuestionSetById = async (
 
   return questionSet;
 }
-export {createQuestionSet, getAllQuestionSets, getQuestionSetById }
+
+
+const updateQuestionSet  = async (questionSetId:  string, data: UpdateQuestionSetInput) =>{
+     const existingQuestionSet = await db.query.questionSets.findFirst({
+      where: eq(questionSets.id, questionSetId)
+     })
+
+     if(!existingQuestionSet){
+       throw new AppError("Question set not found ");
+     }
+
+     // If category is being changed,
+  // make sure the new category exists
+  if (data.categoryId) {
+    const category =
+      await db.query.categories.findFirst({
+        where: and(
+          eq(
+            categories.id,
+            data.categoryId,
+          ),
+          eq(categories.isActive, true),
+        ),
+      });
+
+    if (!category) {
+      throw new AppError(
+        "Category not found or inactive",
+      );
+    }
+  }
+
+  const categoryId =
+    data.categoryId ??
+    existingQuestionSet.categoryId;
+
+  const title =
+    data.title ??
+    existingQuestionSet.title;
+
+  // Check duplicate title
+  const duplicate =
+    await db.query.questionSets.findFirst({
+      where: and(
+        eq(
+          questionSets.categoryId,
+          categoryId,
+        ),
+        eq(questionSets.title, title),
+        ne(
+          questionSets.id,
+          questionSetId,
+        ),
+      ),
+    });
+
+  if (duplicate) {
+    throw new AppError(
+      "Question set with this title already exists in this category",
+    );
+  }
+
+  const [updatedQuestionSet] =
+    await db
+      .update(questionSets)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .where(
+        eq(
+          questionSets.id,
+          questionSetId,
+        ),
+      )
+      .returning();
+
+  return updatedQuestionSet;
+
+
+}
+
+//Delete question set
+const deleteQuestionSet =  async (id: string) =>{
+   const [deleted] = await db
+    .delete(questionSets)
+    .where(eq(questionSets.id, id))
+    .returning();
+
+  if (!deleted) {
+    throw new AppError("Question set not found");
+  }
+  return deleted;
+
+}
+
+
+const updateStatus  = async (questionSetId: string) =>{
+  const [questionSet] = await db
+    .update(questionSets)
+    .set({
+      isActive: false,
+      updatedAt: new Date(),
+    })
+    .where(
+      eq(
+        questionSets.id,
+        questionSetId,
+      ),
+    )
+    .returning();
+
+  if (!questionSet) {
+    throw new Error(
+      "Question set not found",
+    );
+  }
+
+  return questionSet;
+
+}
+
+export {createQuestionSet, getAllQuestionSets, getQuestionSetById, updateQuestionSet, deleteQuestionSet, updateStatus}

@@ -74,6 +74,10 @@ export const updateQuestionSetSchema = z.object({
     .optional(),
 });
 
+export const questionSetIdParamSchema = z.object({
+  questionSetId: z.string().uuid(),
+});
+
 export type CreateQuestionSetInput =
   z.infer<typeof createQuestionSetSchema>;
 

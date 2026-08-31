@@ -11,6 +11,7 @@ import { redis } from "./config/redis.js";
 import { AppError } from "./utils/appError.js";
 
 const app = express();
+//redis 
 redis.connect();
 
 /* Security */
