@@ -15,6 +15,10 @@ const questionOptionSchema = z.object({
     .positive(),
 });
 
+export const questionIdParamSchema = z.object({
+  questionId: z.string().uuid("Invalid question ID"),
+});
+
 export const createQuestionSchema =
   z.object({
     questionSetId: z
@@ -76,6 +80,72 @@ export const createQuestionSchema =
       });
     }
   });
+
+
+//Update question schema 
+export const updateQuestionSchema =
+  z.object({
+    questionText: z
+      .string()
+      .trim()
+      .min(1)
+      .optional(),
+
+    imageUrl: z
+      .string()
+      .url()
+      .nullable()
+      .optional(),
+
+    explanation: z
+      .string()
+      .trim()
+      .max(2000)
+      .optional(),
+
+    marks: z
+      .string()
+      .regex(
+        /^\d+(\.\d{1,2})?$/,
+        "Invalid marks",
+      )
+      .optional(),
+
+    questionOrder: z
+      .number()
+      .int()
+      .positive()
+      .optional(),
+
+    options: z
+      .array(questionOptionSchema)
+      .min(2)
+      .optional(),
+  })
+  .refine(
+    (data) => Object.keys(data).length > 0,
+    "At least one field is required",
+  )
+  .superRefine((data, ctx) => {
+    if (!data.options) return;
+
+    const correctOptions =
+      data.options.filter(
+        (option) => option.isCorrect,
+      );
+
+    if (correctOptions.length !== 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message:
+          "Exactly one option must be correct",
+      });
+    }
+  });
+
+export type UpdateQuestionInput =
+  z.infer<typeof updateQuestionSchema>;
 
 export type CreateQuestionInput =
   z.infer<

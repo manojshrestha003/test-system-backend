@@ -233,7 +233,6 @@ export const questionOptions = pgTable(
 );
 
 //Relations
-
 export const questionSetsRelations =
   relations(
     questionSets,
