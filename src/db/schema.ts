@@ -2,6 +2,10 @@
 import { pgTable, pgEnum, uuid, varchar, timestamp, 
   boolean,text, decimal, integer} from "drizzle-orm/pg-core";
 
+import {
+  relations,
+} from "drizzle-orm";
+
 export const userRoleEnum =  pgEnum("user_role", [
     "ADMIN", 
     "STUDENT"
@@ -94,7 +98,7 @@ export const categories = pgTable("categories", {
 });
 
 
-// Schema for question 
+// Schema for question sets
 
 export const questionSets =  pgTable("questuin_stes", {
   id: uuid("id")
@@ -140,8 +144,143 @@ export const questionSets =  pgTable("questuin_stes", {
     withTimezone: true,
   })
     .defaultNow()
+    .notNull(),    
+})
+
+
+//Scheman for question
+export const questions = pgTable("questions", {
+  id: uuid("id")
+    .defaultRandom()
+    .primaryKey(),
+
+  questionSetId: uuid("question_set_id")
+    .notNull()
+    .references(() => questionSets.id, {
+      onDelete: "cascade",
+    }),
+
+  questionText: text("question_text")
     .notNull(),
 
+  imageUrl: text("image_url"),
 
-    
-})
+  explanation: text("explanation"),
+
+  marks: decimal("marks", {
+    precision: 5,
+    scale: 2,
+  })
+    .default("1.00")
+    .notNull(),
+
+  questionOrder: integer("question_order")
+    .notNull(),
+
+  isActive: boolean("is_active")
+    .default(true)
+    .notNull(),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+
+  updatedAt: timestamp("updated_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+});
+
+//Sechma  for  Options
+export const questionOptions = pgTable(
+  "question_options",
+  {
+    id: uuid("id")
+      .defaultRandom()
+      .primaryKey(),
+
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, {
+        onDelete: "cascade",
+      }),
+
+    optionText: text("option_text")
+      .notNull(),
+
+    isCorrect: boolean("is_correct")
+      .default(false)
+      .notNull(),
+
+    optionOrder: integer("option_order")
+      .notNull(),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+);
+
+//Relations
+
+export const questionSetsRelations =
+  relations(
+    questionSets,
+    ({ one, many }) => ({
+      category: one(categories, {
+        fields: [
+          questionSets.categoryId,
+        ],
+        references: [
+          categories.id,
+        ],
+      }),
+
+      questions: many(questions),
+    }),
+  );
+
+
+  export const questionsRelations =
+  relations(
+    questions,
+    ({ one, many }) => ({
+      questionSet: one(questionSets, {
+        fields: [
+          questions.questionSetId,
+        ],
+        references: [
+          questionSets.id,
+        ],
+      }),
+
+      options: many(questionOptions),
+    }),
+  );  
+
+
+  export const questionOptionsRelations =
+  relations(
+    questionOptions,
+    ({ one }) => ({
+      question: one(questions, {
+        fields: [
+          questionOptions.questionId,
+        ],
+        references: [
+          questions.id,
+        ],
+      }),
+    }),
+  );
