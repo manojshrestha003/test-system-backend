@@ -27,7 +27,7 @@ export async function sendVerificationEmail({
       from: env.EMAIL_FROM,
       to,
       subject: "Verify your email",
-      text: `Your verification OTP is ${otp}. It expires in 5 minutes.`,
+      text: `Your verification OTP is ${otp}. It expires in 2 minutes.`,
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h2>Verify your email</h2>
@@ -58,7 +58,7 @@ export async function sendPasswordResetEmail({
       from: env.EMAIL_FROM,
       to,
       subject: "Reset your password",
-      text: `Your password reset OTP is ${otp}. It expires in 10 minutes.`,
+      text: `Your password reset OTP is ${otp}. It expires in 2 minutes.`,
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h2>Reset your password</h2>

@@ -13,4 +13,5 @@ router.get("/:questionSetId", authenticate, getQuestionSetByIdController)
 router.patch("/:questionSetId", authenticate, authorize("ADMIN"), updateQuestionsetController)
 router.delete("/:questionSetId", authenticate, authorize("ADMIN"), deleteQUestionSetController)
 router.patch("/deactivate/:questionSetId", authenticate, authorize("ADMIN"), updateStatusController)
+
 export default router

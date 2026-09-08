@@ -1,7 +1,7 @@
 
 import { redis } from "../../config/redis.js";
 
-const OTP_EXPIRATION_SECONDS = 5*60;
+const OTP_EXPIRATION_SECONDS = 2*60;
 
 function getOtpKey (email: string){
     return `auth:email-verification:${email.toLowerCase()}`
@@ -27,7 +27,7 @@ export async function deleteVerificationOtp(email: string){
      await redis.del(key)
 }
 
-const PASSWORD_RESET_EXPIRATION_SECONDS = 10 * 60;
+const PASSWORD_RESET_EXPIRATION_SECONDS = 2*60;
 
 function getPasswordResetKey(email: string){
     return `auth:password-reset:${email.toLowerCase()}`

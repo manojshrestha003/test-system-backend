@@ -10,7 +10,6 @@ import type { CreateQuestionSetInput, UpdateQuestionSetInput } from "./questionS
 
 const  createQuestionSet = async ( data: CreateQuestionSetInput) =>{
     //check category exists
-
    const category = await db.query.categories.findFirst({
     where: and (
         eq(categories.id, data.categoryId),
