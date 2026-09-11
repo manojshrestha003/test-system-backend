@@ -16,7 +16,6 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
     if(!questionSet){
         throw new AppError("Question set not  found or inactive")
     }  
-    
     const existingPruchase = await db.query.purchases.findFirst({
         where: and(
             eq(purchases.userId,  userId),
@@ -40,7 +39,6 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
     if(pendingPurchases){
                 return { purchase: pendingPurchases, created: false };
     }
-
         try {
             const [purchase] = await db
                 .insert(purchases)
@@ -85,8 +83,10 @@ const isUniqueViolation = (error: unknown): boolean => {
 };
 
 
-const getAllPurchases  = async () =>{
-    
+
+//Get all  purchases (Admin Only)
+const getAllPurchases = async () => {
+    return db.query.purchases.findMany();
 }
 
 export {createPurchase, getAllPurchases}

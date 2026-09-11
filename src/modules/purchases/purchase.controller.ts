@@ -1,10 +1,6 @@
 import  type { Request, Response } from "express";
-
 import { createPurchaseSchema } from "./purchase.schema.js";
-
-import { createPurchase } from "./purchases.service.js";
-
-
+import { createPurchase, getAllPurchases } from "./purchases.service.js";
 
 const createPurchaseController = async(req:Request, res: Response)=>{
     const data = createPurchaseSchema.parse(req.body)
@@ -24,4 +20,15 @@ const createPurchaseController = async(req:Request, res: Response)=>{
         data:  purchase
     })
 }
-export {createPurchaseController}
+
+const getAllPurchasesController = async (req: Request, res: Response) => {
+    const purchases = await getAllPurchases();
+
+    return res.status(200).json({
+        success: true,
+        message: "Purchases fetched successfully",
+        data: { purchases },
+    });
+};
+
+export { createPurchaseController, getAllPurchasesController }
