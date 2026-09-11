@@ -1,9 +1,10 @@
 
 import { pgTable, pgEnum, uuid, varchar, timestamp, 
-  boolean,text, decimal, integer} from "drizzle-orm/pg-core";
+  boolean,text, decimal, integer, uniqueIndex} from "drizzle-orm/pg-core";
 
 import {
   relations,
+  sql,
 } from "drizzle-orm";
 
 export const userRoleEnum =  pgEnum("user_role", [
@@ -283,3 +284,65 @@ export const questionSetsRelations =
       }),
     }),
   );
+
+
+
+
+  //Purchase Schema
+export  const purchaseSchemaEnum = pgEnum(
+    "purchase_status",
+    ["PENDING", "COMPLETED", "CANCELLED", "EXPIRED"]
+  )
+
+export const purchases = pgTable("purchases", {
+  id: uuid("id")
+    .defaultRandom()
+    .primaryKey(),
+
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+
+  questionSetId: uuid("question_set_id")
+    .notNull()
+    .references(() => questionSets.id),
+
+  amount: decimal("amount", {
+    precision: 10,
+    scale: 2,
+  }).notNull(),
+
+  currency: varchar("currency", {
+    length: 3,
+  })
+    .default("NPR")
+    .notNull(),
+
+  status: purchaseSchemaEnum("status")
+    .default("PENDING")
+    .notNull(),
+
+  purchasedAt: timestamp("purchased_at", {
+    withTimezone: true,
+  }),
+
+  expiresAt: timestamp("expires_at", {
+    withTimezone: true,
+  }),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+
+  updatedAt: timestamp("updated_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+}, (table) => [
+  uniqueIndex("purchases_user_question_set_pending_idx")
+    .on(table.userId, table.questionSetId)
+    .where(sql`${table.status} = 'PENDING'`),
+]);

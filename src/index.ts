@@ -7,9 +7,11 @@ import userRoutes from "./modules/users/user.routes.js";
 import categoryRoutes from "./modules/categories/category.routes.js";
 import questionSetRoutes from "./modules/questionsets/questionSet.route.js"
 import questionRoutes from "./modules/questions/question.routes.js";
+import purchaseRoutes from "./modules/purchases/purchase.route.js";
 import { env } from "./config/env.js";
 import { redis } from "./config/redis.js";
 import { AppError } from "./utils/appError.js";
+
 
 const app = express();
 //redis 
@@ -35,6 +37,10 @@ app.use("/api/v3/auth", userRoutes);
 app.use("/api/v3/categories", categoryRoutes);
 app.use("/api/v3/question-sets", questionSetRoutes)
 app.use("/api/v3/questions", questionRoutes);
+app.use(
+  "/api/v3/purchases",
+  purchaseRoutes,
+);
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ZodError) {
