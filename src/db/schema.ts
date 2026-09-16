@@ -6,6 +6,7 @@ import {
   relations,
   sql,
 } from "drizzle-orm";
+import { timeStamp } from "node:console";
 
 export const userRoleEnum =  pgEnum("user_role", [
     "ADMIN", 
@@ -346,3 +347,76 @@ export const purchases = pgTable("purchases", {
     .on(table.userId, table.questionSetId)
     .where(sql`${table.status} = 'PENDING'`),
 ]);
+
+
+//For payment  module , payment schema
+export const  paymentStatusEnum = pgEnum("payment_status",
+  ["PENDING", "SUCCESS", "FAILED"]
+)
+
+export const paymentMethodEnum = pgEnum("payment_method", 
+  ["ESEWA", "KHALTI","BANK", "OTHER"]
+)
+
+
+export const payments = pgTable("payments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  purchaseId: uuid("purchase_id").notNull()
+    .references(() => purchases.id),
+  transactionId: varchar("transaction_id", {
+    length: 255
+  }),
+  amount: decimal("amount", {
+    precision: 10,
+    scale: 2
+  }).notNull(),
+
+  currency: varchar("currency", {
+    length:3
+  }).default("NPR").notNull(),
+
+  paymentMethod: paymentMethodEnum("payment_method").notNull(),
+
+  status: paymentStatusEnum("status")
+   .default("PENDING").notNull(),
+
+  failureReason: text("failure_reason"),
+  
+  paidAt: timestamp("paid_at", {
+    withTimezone: true
+  }).defaultNow()
+  .notNull(),
+
+  updatedAt: timestamp("updated_at",{
+    withTimezone: true
+  }).defaultNow().notNull()
+})
+
+//relations
+
+export const purchasesRelations = relations(
+  purchases,
+  ({ one, many }) => ({
+    user: one(users, {
+      fields: [purchases.userId],
+      references: [users.id],
+    }),
+
+    questionSet: one(questionSets, {
+      fields: [purchases.questionSetId],
+      references: [questionSets.id],
+    }),
+
+    payments: many(payments),
+  }),
+);
+
+export const paymentsRelations = relations(
+  payments,
+  ({ one }) => ({
+    purchase: one(purchases, {
+      fields: [payments.purchaseId],
+      references: [purchases.id],
+    }),
+  }),
+);

@@ -21,7 +21,7 @@ export const uploadErrorHandler = (
         message: "Too many files uploaded",
       });
     }
-
+    
     return res.status(400).json({
       success: false,
       message: err.message,
