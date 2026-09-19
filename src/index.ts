@@ -33,6 +33,11 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.use((req, _res, next) => {
+  console.log(`${req.method} ${req.originalUrl}`);
+  next();
+});
+
 /* Routes */
 app.use("/api/v3/auth", userRoutes);
 app.use("/api/v3/categories", categoryRoutes);
@@ -40,8 +45,11 @@ app.use("/api/v3/question-sets", questionSetRoutes)
 app.use("/api/v3/questions", questionRoutes);
 app.use("/api/v3/purchases", purchaseRoutes);
 app.use("/api/v3/payments", paymentRoutes);
+
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  console.error(err);
+
   if (err instanceof ZodError) {
     return res.status(400).json({
       success: false,

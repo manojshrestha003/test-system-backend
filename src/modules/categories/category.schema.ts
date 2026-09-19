@@ -29,6 +29,12 @@ export const updateCategorySchema = z.object({
     .optional(),
 });
 
+export const categoryQuerySchema = z.object({
+  search: z.string().trim().min(1).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
 export const categoryIdSchema = z.object({
   id: z.string().uuid(),
 });
@@ -38,3 +44,6 @@ export type CreateCategoryInput =
 
 export type UpdateCategoryInput =
   z.infer<typeof updateCategorySchema>;
+
+
+

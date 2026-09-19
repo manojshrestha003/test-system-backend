@@ -12,4 +12,10 @@ export const createPaymentSchema = z.object({
   ]),
 })
 
+export const confrmPaymentSchema = z.object({
+  paymentId: z.string().uuid("Invalid Payment ID"),
+  transactionId: z.string().min(1, "Transaction ID is required"),
+})
+
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;
+export type ConfirmPaymentInput = z.infer<typeof confrmPaymentSchema>

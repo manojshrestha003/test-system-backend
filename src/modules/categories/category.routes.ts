@@ -12,7 +12,7 @@ import { authorize } from "../../middlewares/authorize.middleware.js";
 
 const router = Router();
 
-router.get("/", getAllCategoriesController);
+router.get("/", authenticate, getAllCategoriesController);
 router.get("/:id", getCategoryByIdController);
 router.post("/", authenticate,  authorize("ADMIN"), createCategoryController);
 router.patch("/:id",authenticate, authorize("ADMIN") ,updateCategoryController);

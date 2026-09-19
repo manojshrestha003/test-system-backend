@@ -22,7 +22,7 @@ router.post("/forgot-password", forgotPasswordController)
 router.post("/reset-password", resetPasswordController)
 router.post("/change-password", authenticate, changePasswordController)
 router.patch("/update-user/:id", authenticate, updateUserController)
-router.get("/users", getAllUsersController)
+router.get("/users", authenticate, authorize("ADMIN") ,getAllUsersController)
 router.patch("/users/:id/status", authenticate, authorize("ADMIN"), updateUserStatusController)
 router.delete("/users/:id", authenticate, authorize("ADMIN"), deleteUserController)
 

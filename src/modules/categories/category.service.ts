@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { count, desc, eq, ilike } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { categories } from "../../db/schema.js";
 import { AppError } from "../../utils/appError.js";
@@ -33,11 +33,63 @@ export async function createCategory(
   return category;
 }
 
-export async function getAllCategories() {
-  return db
-    .select()
-    .from(categories)
-    .orderBy(categories.createdAt);
+export async function getAllCategories(
+  search?: string,
+  page = 1,
+  limit = 10,
+) {
+  const offset = (page - 1) * limit;
+
+  if (search) {
+    const filter = ilike(categories.name, `%${search}%`);
+    const [categoryRows, countRows] = await Promise.all([
+      db
+        .select()
+        .from(categories)
+        .where(filter)
+        .orderBy(desc(categories.createdAt))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: count() })
+        .from(categories)
+        .where(filter),
+    ]);
+
+    const total = Number(countRows[0]?.total ?? 0);
+
+    return {
+      categories: categoryRows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  const [categoryRows, countRows] = await Promise.all([
+    db
+      .select()
+      .from(categories)
+      .orderBy(desc(categories.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ total: count() }).from(categories),
+  ]);
+
+  const total = Number(countRows[0]?.total ?? 0);
+
+  return {
+    categories: categoryRows,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 }
 
 export async function getCategoryById(id: string) {
@@ -73,7 +125,7 @@ export async function updateCategory(
       });
 
     if (nameTaken) {
-      throw new Error(
+      throw new AppError(
         "Category with this name already exists",
       );
     }
@@ -89,10 +141,35 @@ export async function updateCategory(
 }
 
 export async function deleteCategory(id: string) {
-  const [deleted] = await db
-    .delete(categories)
-    .where(eq(categories.id, id))
-    .returning();
+  let deleted;
+
+  try {
+    [deleted] = await db
+      .delete(categories)
+      .where(eq(categories.id, id))
+      .returning();
+  } catch (error) {
+    const errorCode =
+      typeof error === "object" && error !== null && "code" in error
+        ? error.code
+        : typeof error === "object" &&
+            error !== null &&
+            "cause" in error &&
+            typeof error.cause === "object" &&
+            error.cause !== null &&
+            "code" in error.cause
+          ? error.cause.code
+          : undefined;
+
+    if (errorCode === "23503") {
+      throw new AppError(
+        "Category cannot be deleted because it is used by one or more question sets",
+        409,
+      );
+    }
+
+    throw error;
+  }
 
   if (!deleted) {
     throw new AppError("Category not found");

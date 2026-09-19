@@ -4,6 +4,7 @@ import {
   createCategorySchema,
   updateCategorySchema,
   categoryIdSchema,
+  categoryQuerySchema,
 } from "./category.schema.js";
 import {
   createCategory,
@@ -29,15 +30,16 @@ export async function createCategoryController(
 }
 
 export async function getAllCategoriesController(
-  _req: Request,
+  req: Request,
   res: Response,
 ) {
-  const categories = await getAllCategories();
+  const { search, page, limit } = categoryQuerySchema.parse(req.query);
+  const result = await getAllCategories(search, page, limit);
 
   return res.status(200).json({
     success: true,
     message: "Categories fetched successfully",
-    data: { categories },
+    data: result,
   });
 }
 

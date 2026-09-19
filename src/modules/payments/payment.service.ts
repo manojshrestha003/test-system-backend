@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../config/db.js";
 
-import { payments, purchases } from "../../db/schema.js";
+import { payments, purchases, questionSets } from "../../db/schema.js";
 
-import type { CreatePaymentInput } from "./payment.schema.js";
+import type { ConfirmPaymentInput, CreatePaymentInput } from "./payment.schema.js";
 import { AppError } from "../../utils/appError.js";
 
 const createPayment  =  async (userId: string, data: CreatePaymentInput)=>{
@@ -64,4 +64,103 @@ const createPayment  =  async (userId: string, data: CreatePaymentInput)=>{
     return payment;
 
 }
-export {createPayment}
+
+//Confirm payment
+const confirmPayment = async (userId: string, data: ConfirmPaymentInput) =>{
+    return await db.transaction( async (tx) =>{
+       //find payment
+        const payment =  await tx.query.payments.findFirst({
+            where: eq(
+                payments.id, data.paymentId
+            )
+        });
+        if(!payment){
+            throw new AppError("Payment not found ")
+        }
+        //find purchase
+         const purchase =
+             await tx.query.purchases.findFirst({
+               where: and(
+                 eq(
+                   purchases.id,
+                   payment.purchaseId,
+                 ),
+                 eq(
+                   purchases.userId,
+                   userId,
+                 ),
+               ),
+             });
+       
+           if (!purchase) {
+             throw new AppError("Purchase not found", 404);
+           }
+       
+           if (payment.status !== "PENDING") {
+             throw new AppError("Payment has already been processed");
+           }
+    
+           const questionSet =
+             await tx.query.questionSets.findFirst({
+               where: eq(
+                 questionSets.id,
+                 purchase.questionSetId,
+               ),
+             });
+       
+           if (!questionSet) {
+             throw new AppError("Question set not found", 404);
+           }
+       
+           const now = new Date();
+           const expiresAt = new Date(now);
+       
+           expiresAt.setDate(
+             expiresAt.getDate() +
+               questionSet.accessDurationDays,
+           );
+       
+           const [updatedPayment] =
+             await tx
+               .update(payments)
+               .set({
+                 transactionId:
+                   data.transactionId,
+                 status: "SUCCESS",
+                 paidAt: now,
+                 updatedAt: now,
+               })
+               .where(
+                 eq(
+                   payments.id,
+                   payment.id,
+                 ),
+               )
+               .returning();
+       
+           const [updatedPurchase] =
+             await tx
+               .update(purchases)
+               .set({
+                 status: "COMPLETED",
+                 purchasedAt: now,
+                 expiresAt,
+                 updatedAt: now,
+               })
+               .where(
+                 eq(
+                   purchases.id,
+                   purchase.id,
+                 ),
+               )
+               .returning();
+       
+           return {
+             payment: updatedPayment,
+             purchase: updatedPurchase,
+           };
+
+
+    })
+}
+export {createPayment, confirmPayment}
