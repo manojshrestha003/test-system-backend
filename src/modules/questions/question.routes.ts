@@ -2,6 +2,8 @@ import { Router } from "express";
 
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { authorize } from "../../middlewares/authorize.middleware.js";
+import { cloudinaryUpload } from "../../config/multer.js";
+import { uploadQuestionImageController } from "../../services/cloudinary.controller.js";
 import {
 	createQuestionController,
 	getQuestionsByQuestionSetController,
@@ -11,6 +13,14 @@ import {
 } from "./question.controller.js";
 
 const router = Router();
+
+router.post(
+	"/upload-image",
+	authenticate,
+	authorize("ADMIN"),
+	cloudinaryUpload.single("image"),
+	uploadQuestionImageController,
+);
 
 router.post(
 	"/",
