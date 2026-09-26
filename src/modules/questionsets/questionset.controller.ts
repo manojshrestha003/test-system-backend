@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { createQuestionSet, getAllQuestionSets, getQuestionSetById,
-     updateQuestionSet, deleteQuestionSet, updateStatus } from "./questions.service.js";
+    updateQuestionSet, deleteQuestionSet, updateStatus,
+    checkQuestionSetAcces } from "./questions.service.js";
 import { createQuestionSetSchema, updateQuestionSetSchema,
      questionSetIdParamSchema } from "./questionSet.schema.js";
 
@@ -37,6 +38,26 @@ const getQuestionSetByIdController = async (req: Request, res: Response) =>{
         message: "Questionset fetched successfully",
         data: {questionSet}
     })
+}
+
+const checkQuestionSetAccessController = async (req: Request, res: Response) => {
+    const { questionSetId } = questionSetIdParamSchema.parse(req.params);
+    const userId = req.user?.id;
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Authentication required",
+        });
+    }
+
+    const access = await checkQuestionSetAcces(userId, questionSetId);
+
+    return res.status(200).json({
+        success: true,
+        message: "Question set access checked successfully",
+        data: access,
+    });
 }
 
 const updateQuestionsetController = async (req: Request, res: Response) =>{
@@ -81,4 +102,5 @@ const updateStatusController = async (req: Request, res: Response) =>{
 
 export {createQuestionSetController, getAllQuestionsetController, 
     getQuestionSetByIdController, updateQuestionsetController, 
-    deleteQUestionSetController, updateStatusController}
+    deleteQUestionSetController, updateStatusController,
+    checkQuestionSetAccessController}

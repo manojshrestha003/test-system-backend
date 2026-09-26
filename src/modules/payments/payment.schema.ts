@@ -8,7 +8,7 @@ export const createPaymentSchema = z.object({
     "ESEWA",
     "KHALTI",
     "BANK",
-    "OTHER",
+    "OTHER"
   ]),
 })
 

@@ -9,6 +9,7 @@ import questionSetRoutes from "./modules/questionsets/questionSet.route.js"
 import questionRoutes from "./modules/questions/question.routes.js";
 import purchaseRoutes from "./modules/purchases/purchase.route.js";
 import paymentRoutes from "./modules/payments/payment.route.js";
+import examRoutes from "./modules/exam/exam.routes.js";
 import { env } from "./config/env.js";
 import { redis } from "./config/redis.js";
 import { AppError } from "./utils/appError.js";
@@ -45,6 +46,7 @@ app.use("/api/v3/question-sets", questionSetRoutes)
 app.use("/api/v3/questions", questionRoutes);
 app.use("/api/v3/purchases", purchaseRoutes);
 app.use("/api/v3/payments", paymentRoutes);
+app.use("/api/v3/exam", examRoutes)
 
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

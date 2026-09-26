@@ -1,6 +1,6 @@
-import {and, eq, ne, type Update} from "drizzle-orm"
+import {and, eq, gt, ne, type Update} from "drizzle-orm"
 import { db } from "../../config/db.js";
-import { questionSets, categories } from "../../db/schema.js";
+import { questionSets, categories, purchases } from "../../db/schema.js";
 import { AppError } from "../../utils/appError.js";
 
 
@@ -217,4 +217,48 @@ const updateStatus  = async (questionSetId: string) =>{
 
 }
 
-export {createQuestionSet, getAllQuestionSets, getQuestionSetById, updateQuestionSet, deleteQuestionSet, updateStatus}
+//Check acces to a  particular  question set  for user 
+
+const checkQuestionSetAcces = async (userId: string, questionSetId: string) =>{
+  const now  = new Date();
+
+  const purchase = await db.query.purchases.findFirst({
+    where: and(
+      eq(
+        purchases.userId,
+        userId,
+      ),
+      eq(
+        purchases.questionSetId,
+        questionSetId,
+      ),
+      eq(
+        purchases.status,
+        "COMPLETED"
+      ),
+      gt(
+        purchases.expiresAt,
+        now,
+      )
+
+    )
+  })
+  if (!purchase) {
+    return {
+      hasAccess: false,
+      purchase: null,
+    };
+  }
+
+  return {
+    hasAccess: true,
+    purchase,
+  };
+
+
+
+}
+
+
+export {createQuestionSet, getAllQuestionSets, getQuestionSetById,
+   updateQuestionSet, deleteQuestionSet, updateStatus, checkQuestionSetAcces}
