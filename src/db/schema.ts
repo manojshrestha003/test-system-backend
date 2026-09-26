@@ -1,6 +1,6 @@
 
 import { pgTable, pgEnum, uuid, varchar, timestamp, 
-  boolean,text, decimal, integer, uniqueIndex} from "drizzle-orm/pg-core";
+  boolean,text, decimal, integer, uniqueIndex, unique} from "drizzle-orm/pg-core";
 
 import {
   relations,
@@ -478,3 +478,117 @@ export const exams = pgTable("exams", {
     .defaultNow()
     .notNull(),
 });
+
+
+//for attempts 
+
+export const attemptStatusEnum  = pgEnum("attempt_status", 
+  [
+    "IN_PROGRESS",
+    "COMPLETED",
+    "EXPIRED",
+    "CANCELLED"
+  ]
+)
+
+
+//attempts table 
+export const attempts = pgTable("attempts", {
+  id: uuid("id")
+    .defaultRandom()
+    .primaryKey(),
+
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+
+  examId: uuid("exam_id")
+    .notNull()
+    .references(() => exams.id),
+
+  startedAt: timestamp("started_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+
+  endsAt: timestamp("ends_at", {
+    withTimezone: true,
+  }).notNull(),
+
+  submittedAt: timestamp("submitted_at", {
+    withTimezone: true,
+  }),
+
+  status: attemptStatusEnum("status")
+    .default("IN_PROGRESS")
+    .notNull(),
+
+  score: decimal("score", {
+    precision: 10,
+    scale: 2,
+  }),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+
+  updatedAt: timestamp("updated_at", {
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+});
+
+
+
+
+export const attemptAnswers = pgTable(
+  "attempt_answers",
+  {
+    id: uuid("id")
+      .defaultRandom()
+      .primaryKey(),
+
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, {
+        onDelete: "cascade",
+      }),
+
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id),
+
+    selectedOptionId: uuid(
+      "selected_option_id",
+    ).references(() => questionOptions.id),
+
+    answeredAt: timestamp("answered_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+
+  (table) => ({
+    attemptQuestionUnique: unique().on(
+      table.attemptId,
+      table.questionId,
+    ),
+  }),
+);

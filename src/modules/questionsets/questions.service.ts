@@ -1,4 +1,4 @@
-import {and, eq, gt, ne, type Update} from "drizzle-orm"
+import {and, eq, gt, ilike, ne, or, type Update} from "drizzle-orm"
 import { db } from "../../config/db.js";
 import { questionSets, categories, purchases } from "../../db/schema.js";
 import { AppError } from "../../utils/appError.js";
@@ -55,7 +55,24 @@ const  createQuestionSet = async ( data: CreateQuestionSetInput) =>{
 }
 
 //Get all questionsets
-const getAllQuestionSets = async () =>{
+const getAllQuestionSets = async (categoryId?: string, search?: string) =>{
+    const filters = [eq(questionSets.isActive, true)];
+
+    if (categoryId) {
+      filters.push(eq(questionSets.categoryId, categoryId));
+    }
+
+    if (search) {
+      const searchPattern = `%${search}%`;
+      filters.push(
+        or(
+          ilike(questionSets.title, searchPattern),
+          ilike(questionSets.description, searchPattern),
+          ilike(categories.name, searchPattern),
+        )!,
+      );
+    }
+
     return  await 
        db.select({
         id: questionSets.id,
@@ -70,7 +87,8 @@ const getAllQuestionSets = async () =>{
         updatedAt: questionSets.updatedAt,
        })
        .from(questionSets)
-       .where(eq(questionSets.isActive, true))
+       .innerJoin(categories, eq(questionSets.categoryId, categories.id))
+       .where(and(...filters))
 
 }
 

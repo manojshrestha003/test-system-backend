@@ -3,7 +3,7 @@ import { createQuestionSet, getAllQuestionSets, getQuestionSetById,
     updateQuestionSet, deleteQuestionSet, updateStatus,
     checkQuestionSetAcces } from "./questions.service.js";
 import { createQuestionSetSchema, updateQuestionSetSchema,
-     questionSetIdParamSchema } from "./questionSet.schema.js";
+    questionSetIdParamSchema, questionSetListQuerySchema } from "./questionSet.schema.js";
 
 const createQuestionSetController  = async(req: Request, res: Response) =>{
     const data = createQuestionSetSchema.parse(req.body)
@@ -19,7 +19,8 @@ const createQuestionSetController  = async(req: Request, res: Response) =>{
 }
 
 const getAllQuestionsetController = async (req: Request, res: Response) =>{
-    const questionSets = await getAllQuestionSets();
+    const { categoryId, search } = questionSetListQuerySchema.parse(req.query);
+    const questionSets = await getAllQuestionSets(categoryId, search);
 
     return res.status(200).json({
         success: true,

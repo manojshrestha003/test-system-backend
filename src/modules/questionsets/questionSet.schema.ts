@@ -78,6 +78,11 @@ export const questionSetIdParamSchema = z.object({
   questionSetId: z.string().uuid(),
 });
 
+export const questionSetListQuerySchema = z.object({
+  categoryId: z.string().uuid().optional(),
+  search: z.string().trim().min(1).max(150).optional(),
+});
+
 export type CreateQuestionSetInput =
   z.infer<typeof createQuestionSetSchema>;
 
