@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "../../config/db.js";
 
@@ -14,7 +14,7 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
         )
     }) 
     if(!questionSet){
-        throw new AppError("Question set not  found or inactive")
+        throw new AppError("Question set not found or inactive", 404)
     }  
     const existingPruchase = await db.query.purchases.findFirst({
         where: and(
@@ -25,7 +25,7 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
     })
 
     if(existingPruchase && existingPruchase.expiresAt && existingPruchase.expiresAt > new Date()){
-        throw new AppError("You already have access to this question set")
+        throw new AppError("You already have access to this question set", 409)
     }
 
     const pendingPurchases = await db.query.purchases.findFirst({
@@ -89,4 +89,13 @@ const getAllPurchases = async () => {
     return db.query.purchases.findMany();
 }
 
-export {createPurchase, getAllPurchases}
+//Get all purchases made by the authenticated user, with the question set inlined
+const getPurchasesByUser = async (userId: string) => {
+    return db.query.purchases.findMany({
+        where: eq(purchases.userId, userId),
+        orderBy: desc(purchases.createdAt),
+        with: { questionSet: true },
+    });
+}
+
+export {createPurchase, getAllPurchases, getPurchasesByUser}

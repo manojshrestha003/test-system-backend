@@ -1,18 +1,19 @@
 import type { Request, Response } from "express";
-import argon2 from "argon2";
+import bcrypt from "bcryptjs";
 import { createUserSchema, verifyEmailSchema, loginSchema, updateUserSchema, 
     userIdSchema, updateUserStatusSchema, forgotPasswordSchema, resetPasswordSchema, 
     changePasswordSchema } from "./user.schema.js";
 import { createUser, loginUser, updateUser, getAllUsers, updateUserStatus, 
-    deleteUser, requestPasswordReset, resetPassword, changePassword } from "./user.service.js";
+    deleteUser, requestPasswordReset, resetPassword, changePassword, getMe } from "./user.service.js";
 import { verifyEmail } from "../../services/verifyEmail.service.js";
+import { uploadImage } from "../../services/cloudinary.service.js";
 import { signAuthToken } from "../../utils/jwt.js";
 
 
 export  async function createUserController(req: Request, res: Response){
     const data = createUserSchema.parse(req.body);
 
-    const passwordHash =  await argon2.hash(data.password)
+    const passwordHash = await bcrypt.hash(data.password, 12);
 
     const { user, otpResent } = await createUser({
        name: data.name,
@@ -60,11 +61,32 @@ export async function updateUserController(req: Request, res: Response){
 
     const data = updateUserSchema.parse(req.body);
 
-    const user = await updateUser(id, data);
+    if (req.user!.id !== id && req.user!.role !== "ADMIN") {
+        return res.status(403).json({
+            success: false,
+            message: "You are not allowed to update this user",
+        });
+    }
+
+    const avatar = req.file
+        ? await uploadImage(req.file.buffer, "test-system/users")
+        : undefined;
+
+    const user = await updateUser(id, data, avatar);
 
     return res.status(200).json({
         success: true,
         message: "User updated successfully",
+        data: { user }
+    });
+}
+
+export async function getMeController(req: Request, res: Response){
+    const user = await getMe(req.user!.id);
+
+    return res.status(200).json({
+        success: true,
+        message: "User fetched successfully",
         data: { user }
     });
 }

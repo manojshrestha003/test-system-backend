@@ -21,7 +21,7 @@ const createPayment  =  async (userId: string, data: CreatePaymentInput)=>{
     })
 
     if(!purchase){
-        throw new AppError("Purchase not found")
+        throw new AppError("Purchase not found", 404)
     }
 
     //check purchase status
@@ -29,6 +29,7 @@ const createPayment  =  async (userId: string, data: CreatePaymentInput)=>{
     if (purchase.status !== "PENDING") {
         throw new AppError(
       `Cannot make payment for purchase with status ${purchase.status}`,
+      409,
     );
     }
 
@@ -75,7 +76,7 @@ const confirmPayment = async (userId: string, data: ConfirmPaymentInput) =>{
             )
         });
         if(!payment){
-            throw new AppError("Payment not found ")
+            throw new AppError("Payment not found ", 404)
         }
         //find purchase
          const purchase =
@@ -96,9 +97,9 @@ const confirmPayment = async (userId: string, data: ConfirmPaymentInput) =>{
              throw new AppError("Purchase not found", 404);
            }
        
-           if (payment.status !== "PENDING") {
-             throw new AppError("Payment has already been processed");
-           }
+            if (payment.status !== "PENDING") {
+              throw new AppError("Payment has already been processed", 409);
+            }
     
            const questionSet =
              await tx.query.questionSets.findFirst({

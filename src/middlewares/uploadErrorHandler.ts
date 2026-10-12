@@ -1,5 +1,6 @@
 import multer from "multer";
 import type { Request, Response, NextFunction } from "express";
+import { UnsupportedFileTypeError } from "../config/multer.js";
 
 export const uploadErrorHandler = (
   err: any,
@@ -28,11 +29,12 @@ export const uploadErrorHandler = (
     });
   }
 
-  if (err) {
+  if (err instanceof UnsupportedFileTypeError) {
     return res.status(400).json({
       success: false,
       message: err.message,
     });
   }
-  next();
+
+  next(err);
 };

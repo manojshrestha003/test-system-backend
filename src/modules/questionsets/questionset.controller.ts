@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { createQuestionSet, getAllQuestionSets, getQuestionSetById,
     updateQuestionSet, deleteQuestionSet, updateStatus,
     checkQuestionSetAcces } from "./questions.service.js";
+import { getExamsByQuestionSet } from "../exam/exam.service.js";
 import { createQuestionSetSchema, updateQuestionSetSchema,
     questionSetIdParamSchema, questionSetListQuerySchema } from "./questionSet.schema.js";
 
@@ -101,7 +102,30 @@ const updateStatusController = async (req: Request, res: Response) =>{
 
 }
 
+const getQuestionSetExamsController = async (
+  req: Request,
+  res: Response,
+) => {
+  const { questionSetId } = questionSetIdParamSchema.parse(req.params);
+  const userId = req.user?.id;
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+  }
+
+  const exams = await getExamsByQuestionSet(userId, questionSetId);
+
+  return res.status(200).json({
+    success: true,
+    message: "Exams fetched successfully",
+    data: { exams },
+  });
+};
+
 export {createQuestionSetController, getAllQuestionsetController, 
     getQuestionSetByIdController, updateQuestionsetController, 
     deleteQUestionSetController, updateStatusController,
-    checkQuestionSetAccessController}
+    checkQuestionSetAccessController, getQuestionSetExamsController}

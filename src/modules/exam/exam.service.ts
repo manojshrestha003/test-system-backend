@@ -21,7 +21,7 @@ const createExam = async (data: CreateExamInput) => {
     })
 
     if(!questionSet){
-        throw new AppError("Question set not found or inactive")
+        throw new AppError("Question set not found or inactive", 404)
     }
 
     const [result] =  await db.select({
@@ -44,7 +44,7 @@ const createExam = async (data: CreateExamInput) => {
    const availableQuestions = Number(result?.count ?? 0);
 
    if(data.totalQuestions > availableQuestions){
-    throw new AppError(`Only ${availableQuestions} active questions are available`)
+    throw new AppError(`Only ${availableQuestions} active questions are available`, 400)
    }
 
    const totalMarks  = Number(data.totalMarks);
@@ -52,7 +52,7 @@ const createExam = async (data: CreateExamInput) => {
    const passingMarks  = Number(data.passingMarks)
 
    if(passingMarks > totalMarks){
-    throw new AppError("Passing marks cannot be greater than total marks")
+    throw new AppError("Passing marks cannot be greater than total marks", 400)
 
    }
 
@@ -87,7 +87,7 @@ const startExam  = async (userId: string, examId: string) =>{
     })
 
     if(!exam){
-        throw new AppError("Exam not found or inactive")
+        throw new AppError("Exam not found or inactive", 404)
     }
 
     const now = new Date();
@@ -114,10 +114,11 @@ const startExam  = async (userId: string, examId: string) =>{
     })
 
     if (!purchase) {
-    throw new Error(
+    throw new AppError(
       "You do not have access to this question set",
-      );
-    
+      403,
+    );
+
     }
 
     const allQuestions =
@@ -148,8 +149,9 @@ const startExam  = async (userId: string, examId: string) =>{
         allQuestions.length <
         exam.totalQuestions
       ) {
-        throw new Error(
+        throw new AppError(
           "Not enough questions available for this exam",
+          409,
         );
       }
     
@@ -222,4 +224,36 @@ const startExam  = async (userId: string, examId: string) =>{
 
 }
 
-export {createExam, startExam}
+//List the active exams available for a question set the student has paid access to
+const getExamsByQuestionSet = async (
+  userId: string,
+  questionSetId: string,
+) => {
+  const now = new Date();
+
+  const purchase = await db.query.purchases.findFirst({
+    where: and(
+      eq(purchases.userId, userId),
+      eq(purchases.questionSetId, questionSetId),
+      eq(purchases.status, "COMPLETED"),
+      gt(purchases.expiresAt, now),
+    ),
+  });
+
+  if (!purchase) {
+    throw new AppError(
+      "You do not have access to this question set",
+      403,
+    );
+  }
+
+  return db.query.exams.findMany({
+    where: and(
+      eq(exams.questionSetId, questionSetId),
+      eq(exams.isActive, true),
+    ),
+    orderBy: (exams, { asc }) => [asc(exams.createdAt)],
+  });
+};
+
+export {createExam, startExam, getExamsByQuestionSet}

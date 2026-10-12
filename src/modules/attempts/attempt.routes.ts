@@ -4,6 +4,7 @@ import { authenticate } from "../../middlewares/auth.middleware.js";
 import {
   createAttemptController,
   getAttemptController,
+  getAttemptResultController,
   submitAttemptController,
   saveAnswerController,
 } from "./attempt.controller.js";
@@ -20,6 +21,11 @@ router.post(
 router.get(
   "/attempts/:attemptId",
   getAttemptController,
+);
+
+router.get(
+  "/attempts/:attemptId/result",
+  getAttemptResultController,
 );
 
 router.patch(

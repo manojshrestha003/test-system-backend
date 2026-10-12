@@ -6,6 +6,8 @@ services:
     container_name: quiz-backend
     env_file:
       - .env
+    environment:
+      REDIS_URL: redis://redis:6379
     ports:
       - "3000:3000"
     depends_on:

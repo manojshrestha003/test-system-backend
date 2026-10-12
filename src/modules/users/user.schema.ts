@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+const passwordSchema = z
+  .string()
+  .min(8, "Password must contain at least 8 characters")
+  .max(100)
+  .refine(
+    (password) => Buffer.byteLength(password, "utf8") <= 72,
+    "Password must not exceed 72 UTF-8 bytes",
+  );
+
 export const createUserSchema = z.object({
   name: z
     .string()
@@ -13,10 +22,7 @@ export const createUserSchema = z.object({
     .email("Invalid email address")
     .transform((email) => email.toLowerCase()),
 
-  password: z
-    .string()
-    .min(8, "Password must contain at least 8 characters")
-    .max(100),
+  password: passwordSchema,
 
   role: z.enum(["ADMIN", "STUDENT"]).optional(),
 });
@@ -73,6 +79,10 @@ export const loginSchema  = z.object({
   password: z
     .string()
     .min(1, "password is required")
+    .refine(
+      (password) => Buffer.byteLength(password, "utf8") <= 72,
+      "Password must not exceed 72 UTF-8 bytes",
+    ),
 })
 
 export const forgotPasswordSchema = z.object({
@@ -96,17 +106,11 @@ export const resetPasswordSchema = z.object({
     .min(6, "OTP must be at least 6 characters")
     .max(6, "OTP must be at most 6 characters"),
 
-  newPassword: z
-    .string()
-    .min(8, "Password must contain at least 8 characters")
-    .max(100),
+  newPassword: passwordSchema,
 });
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
 
-  newPassword: z
-    .string()
-    .min(8, "Password must contain at least 8 characters")
-    .max(100),
+  newPassword: passwordSchema,
 });

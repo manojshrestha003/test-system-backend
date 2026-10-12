@@ -145,10 +145,29 @@ export async function getAttempt(
         )
         .returning();
 
-    return updatedAttempt ?? attempt;
+    return withAnswers(updatedAttempt ?? attempt);
   }
 
-  return attempt;
+  return withAnswers(attempt);
+}
+
+//Return the attempt together with the answers already saved for it so an
+//interrupted exam can be resumed in the client.
+async function withAnswers<T extends typeof attempts.$inferSelect>(
+  attempt: T,
+) {
+  const answers = await db.query.attemptAnswers.findMany({
+    where: eq(attemptAnswers.attemptId, attempt.id),
+  });
+
+  return {
+    ...attempt,
+    answers: answers.map((answer) => ({
+      questionId: answer.questionId,
+      selectedOptionId: answer.selectedOptionId,
+      answeredAt: answer.answeredAt,
+    })),
+  };
 }
 
 export async function submitAttempt(
@@ -174,6 +193,19 @@ export async function submitAttempt(
     );
   }
 
+  const exam =
+    await db.query.exams.findFirst({
+      where: eq(exams.id, attempt.examId),
+    });
+
+  if (!exam) {
+    throw new AppError("Exam not found", 404);
+  }
+
+  //Grade every saved answer against the correct option for its question.
+  const { score, correctCount, answeredCount } =
+    await gradeAttempt(attemptId);
+
   const now = new Date();
   const status =
     now > new Date(attempt.endsAt)
@@ -185,6 +217,7 @@ export async function submitAttempt(
       .update(attempts)
       .set({
         status,
+        score: String(score),
         submittedAt: now,
         updatedAt: now,
       })
@@ -196,7 +229,102 @@ export async function submitAttempt(
       )
       .returning();
 
-  return updatedAttempt ?? attempt;
+  const finalAttempt = updatedAttempt ?? attempt;
+
+  return {
+    attempt: finalAttempt,
+    result: {
+      score,
+      totalMarks: exam.totalMarks,
+      passingMarks: exam.passingMarks,
+      passed: score >= Number(exam.passingMarks),
+      correctCount,
+      answeredCount,
+      totalQuestions: exam.totalQuestions,
+      status: finalAttempt.status,
+    },
+  };
+}
+
+//Score an attempt by comparing each saved answer with the correct option.
+async function gradeAttempt(attemptId: string) {
+  const graded = await db
+    .select({
+      marks: questions.marks,
+      isCorrect: questionOptions.isCorrect,
+    })
+    .from(attemptAnswers)
+    .innerJoin(
+      questions,
+      eq(attemptAnswers.questionId, questions.id),
+    )
+    .leftJoin(
+      questionOptions,
+      eq(
+        attemptAnswers.selectedOptionId,
+        questionOptions.id,
+      ),
+    )
+    .where(eq(attemptAnswers.attemptId, attemptId));
+
+  return {
+    score: graded.reduce(
+      (total, row) => total + (row.isCorrect ? Number(row.marks) : 0),
+      0,
+    ),
+    correctCount: graded.filter((row) => row.isCorrect).length,
+    answeredCount: graded.length,
+  };
+}
+
+//Result breakdown for an already submitted attempt, so the client can rebuild
+//the result screen after a reload.
+export async function getAttemptResult(
+  userId: string,
+  attemptId: string,
+) {
+  const attempt =
+    await db.query.attempts.findFirst({
+      where: and(
+        eq(attempts.id, attemptId),
+        eq(attempts.userId, userId),
+      ),
+    });
+
+  if (!attempt) {
+    throw new AppError("Attempt not found", 404);
+  }
+
+  const exam =
+    await db.query.exams.findFirst({
+      where: eq(exams.id, attempt.examId),
+    });
+
+  if (!exam) {
+    throw new AppError("Exam not found", 404);
+  }
+
+  const { score, correctCount, answeredCount } =
+    await gradeAttempt(attemptId);
+
+  return {
+    attempt,
+    result: {
+      score,
+      totalMarks: exam.totalMarks,
+      passingMarks: exam.passingMarks,
+      passed: score >= Number(exam.passingMarks),
+      correctCount,
+      answeredCount,
+      totalQuestions: exam.totalQuestions,
+      status: attempt.status,
+    },
+    exam: {
+      id: exam.id,
+      title: exam.title,
+      durationMinutes: exam.durationMinutes,
+    },
+  };
 }
 
 
@@ -224,9 +352,7 @@ export async function saveAnswer(
     });
 
   if (!attempt) {
-    throw new Error(
-      "Attempt not found",
-    );
+    throw new AppError("Attempt not found", 404);
   }
 
   // 2. Check attempt status
@@ -234,8 +360,9 @@ export async function saveAnswer(
     attempt.status !==
     "IN_PROGRESS"
   ) {
-    throw new Error(
+    throw new AppError(
       "This attempt is no longer active",
+      409,
     );
   }
 
@@ -256,8 +383,9 @@ export async function saveAnswer(
         ),
       );
 
-    throw new Error(
+    throw new AppError(
       "Exam time has expired",
+      409,
     );
   }
 
@@ -277,9 +405,7 @@ export async function saveAnswer(
     });
 
   if (!question) {
-    throw new Error(
-      "Question not found",
-    );
+    throw new AppError("Question not found", 404);
   }
 
   // 5. Make sure question belongs to this exam
@@ -296,8 +422,9 @@ export async function saveAnswer(
     question.questionSetId !==
       exam.questionSetId
   ) {
-    throw new Error(
+    throw new AppError(
       "Question does not belong to this exam",
+      400,
     );
   }
 
@@ -317,8 +444,9 @@ export async function saveAnswer(
     });
 
   if (!option) {
-    throw new Error(
+    throw new AppError(
       "Selected option does not belong to this question",
+      400,
     );
   }
 

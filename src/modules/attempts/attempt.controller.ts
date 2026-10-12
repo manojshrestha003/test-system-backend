@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   createAttempt,
   getAttempt,
+  getAttemptResult,
   submitAttempt,
   saveAnswer,
 } from "./attempt.service.js";
@@ -88,12 +89,35 @@ export async function submitAttemptController(
     });
   }
 
-  const attempt = await submitAttempt(userId, attemptId);
+  const result = await submitAttempt(userId, attemptId);
 
   return res.status(200).json({
     success: true,
     message: "Attempt submitted successfully",
-    data: attempt,
+    data: result,
+  });
+}
+
+export async function getAttemptResultController(
+  req: Request,
+  res: Response,
+) {
+  const { attemptId } = attemptParamSchema.parse(req.params);
+  const userId = req.user?.id;
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+  }
+
+  const data = await getAttemptResult(userId, attemptId);
+
+  return res.status(200).json({
+    success: true,
+    message: "Attempt result fetched successfully",
+    data,
   });
 }
 

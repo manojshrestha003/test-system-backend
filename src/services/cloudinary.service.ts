@@ -26,3 +26,9 @@ export function uploadImage(
     Readable.from(buffer).pipe(uploadStream);
   });
 }
+
+export async function deleteImage(publicId: string): Promise<void> {
+  await cloudinary.uploader.destroy(publicId, {
+    resource_type: "image",
+  });
+}

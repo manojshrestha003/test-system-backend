@@ -1,11 +1,12 @@
 import { eq, and, ne } from "drizzle-orm";
-import argon2 from "argon2";
+import bcrypt from "bcryptjs";
 import { db } from "../../config/db.js";
 import { users} from "../../db/schema.js";
 import type { CreateUserInput, LoginInput, UpdateUserInput, UserStatus } from "./user.types.js";
 import { generateOtp } from "../../utils/generateOtp.js";
 import { saveVerificationOtp, savePasswordResetOtp, getPasswordResetOtp, deletePasswordResetOtp } from "./otp.service.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../../services/email.service.js";
+import { deleteImage } from "../../services/cloudinary.service.js";
 import { signAuthToken } from "../../utils/jwt.js";
 import { AppError } from "../../utils/appError.js";
 
@@ -84,7 +85,14 @@ export async function loginUser(data:  LoginInput){
     );
   }
 
-  const passwordValid = await argon2.verify(user.passwordHash, data.password);
+  if (user.passwordHash.startsWith("$argon2")) {
+    throw new AppError(
+      "Your password must be reset before you can log in",
+      401,
+    );
+  }
+
+  const passwordValid = await bcrypt.compare(data.password, user.passwordHash);
   if(!passwordValid){
     throw new Error("Invalid email or password");
   }
@@ -111,7 +119,17 @@ export async function loginUser(data:  LoginInput){
 export async function updateUser(
   userId: string,
   data: UpdateUserInput,
+  avatar?: { url: string; publicId: string },
 ) {
+  const currentUser = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { id: true, avatarPublicId: true },
+  });
+
+  if (!currentUser) {
+    throw new AppError("User not found", 404);
+  }
+
   // Check if email is being changed
   if (data.email) {
     const existingUser =
@@ -150,6 +168,9 @@ export async function updateUser(
     .update(users)
     .set({
       ...data,
+      ...(avatar
+        ? { avatar: avatar.url, avatarPublicId: avatar.publicId }
+        : {}),
       updatedAt: new Date(),
     })
     .where(eq(users.id, userId))
@@ -160,16 +181,51 @@ export async function updateUser(
       role: users.role,
       status: users.status,
       phone: users.phone,
+      avatar: users.avatar,
       emailVerified: users.emailVerified,
       createdAt: users.createdAt,
       updatedAt: users.updatedAt,
     });
 
   if (!updatedUser) {
-    throw new Error("User not found");
+    throw new AppError("User not found", 404);
+  }
+
+  // Remove the replaced avatar from cloudinary only after the new one is stored
+  if (avatar && currentUser.avatarPublicId) {
+    try {
+      await deleteImage(currentUser.avatarPublicId);
+    } catch (error) {
+      console.error("Failed to delete previous avatar", error);
+    }
   }
 
   return updatedUser;
+}
+
+//get currently logged in user profile
+export async function getMe(userId: string) {
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: true,
+      status: true,
+      avatar: true,
+      emailVerified: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  return user;
 }
 
 //get all users
@@ -182,6 +238,7 @@ export async function getAllUsers() {
       phone: users.phone,
       role: users.role,
       status: users.status,
+      avatar: users.avatar,
       emailVerified: users.emailVerified,
       createdAt: users.createdAt,
       updatedAt: users.updatedAt,
@@ -267,7 +324,7 @@ export async function resetPassword(email: string, otp: string, newPassword: str
     throw new AppError("Invalid OTP");
   }
 
-  const passwordHash = await argon2.hash(newPassword);
+  const passwordHash = await bcrypt.hash(newPassword, 12);
 
   const [updatedUser] = await db
     .update(users)
@@ -301,13 +358,20 @@ export async function changePassword(userId: string, currentPassword: string, ne
     throw new AppError("User not found");
   }
 
-  const passwordValid = await argon2.verify(user.passwordHash, currentPassword);
+  if (user.passwordHash.startsWith("$argon2")) {
+    throw new AppError(
+      "Your password must be reset before you can change it",
+      401,
+    );
+  }
+
+  const passwordValid = await bcrypt.compare(currentPassword, user.passwordHash);
 
   if (!passwordValid) {
     throw new AppError("Current password is incorrect");
   }
 
-  const passwordHash = await argon2.hash(newPassword);
+  const passwordHash = await bcrypt.hash(newPassword, 12);
 
   const [updatedUser] = await db
     .update(users)

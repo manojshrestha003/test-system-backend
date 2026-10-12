@@ -1,5 +1,12 @@
 import multer from "multer";
 
+export class UnsupportedFileTypeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnsupportedFileTypeError";
+  }
+}
+
 export const cloudinaryUpload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -15,7 +22,7 @@ export const cloudinaryUpload = multer({
 
         if (!allowedMimeTypes.includes(file.mimetype)) {
             return callback(
-                new Error("Only JPG, PNG and WEBP images are allowed"),
+                new UnsupportedFileTypeError("Only JPG, PNG and WEBP images are allowed"),
             );
         }
 

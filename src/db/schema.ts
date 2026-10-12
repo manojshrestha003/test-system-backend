@@ -38,8 +38,12 @@ export const users = pgTable("users", {
     }).unique(),
 
     passwordHash: varchar("password_hash", {
-        length: 255
+      length: 255
     }).notNull(),
+
+    avatar: text("avatar"),
+
+    avatarPublicId: text("avatar_public_id"),
 
     role: userRoleEnum("role")
      .default("STUDENT")
@@ -384,8 +388,7 @@ export const payments = pgTable("payments", {
   
   paidAt: timestamp("paid_at", {
     withTimezone: true
-  }).defaultNow()
-  .notNull(),
+  }),
 
   updatedAt: timestamp("updated_at",{
     withTimezone: true

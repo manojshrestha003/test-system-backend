@@ -1,8 +1,9 @@
 import "dotenv/config";
 import { jwtVerify, SignJWT } from "jose";
-import { jwt } from "zod";
 
-const secret = new TextEncoder().encode(process.env.JWT_SECRET?.trim());
+import { env } from "../config/env.js";
+
+const secret = new TextEncoder().encode(env.JWT_SECRET.trim());
 
 export async function signAuthToken(user: { id: string; email: string; role:
      string; name: string,  }) {
