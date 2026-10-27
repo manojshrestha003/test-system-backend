@@ -1,41 +1,32 @@
 import { Router } from "express";
-import { authenticate } from "../../middlewares/auth.middleware.js";
-
+import { authenticate} from "../../middlewares/auth.middleware.js";
+import { authorize } from "../../middlewares/authorize.middleware.js";
 import {
   createAttemptController,
   getAttemptController,
   getAttemptResultController,
   submitAttemptController,
   saveAnswerController,
+  getMyAttemptsController
 } from "./attempt.controller.js";
 
 const router = Router();
 
-router.use(authenticate);
-
 router.post(
-  "/exams/:examId/attempts",
-  createAttemptController,
+  "/exams/:examId/attempts",authenticate, createAttemptController,
 );
-
 router.get(
-  "/attempts/:attemptId",
-  getAttemptController,
+  "/attempts/:attemptId", authenticate, getAttemptController,
 );
-
 router.get(
-  "/attempts/:attemptId/result",
-  getAttemptResultController,
+  "/attempts/:attemptId/result", authenticate, getAttemptResultController,
 );
-
 router.patch(
-  "/attempts/:attemptId/submit",
-  submitAttemptController,
+  "/attempts/:attemptId/submit",authenticate, submitAttemptController,
 );
-
 router.put(
-  "/attempts/:attemptId/answers/:questionId",
-  saveAnswerController,
+  "/attempts/:attemptId/answers/:questionId", authenticate ,saveAnswerController,
 );
+router.get("/my-attempts", authenticate, authorize("STUDENT") ,getMyAttemptsController)
 
 export default router;

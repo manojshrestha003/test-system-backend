@@ -10,6 +10,7 @@ import {
   getAttemptResult,
   submitAttempt,
   saveAnswer,
+  getMyAttempts
 } from "./attempt.service.js";
 import { saveAnswerSchema } from "./attempt-answer.schema.js";
 
@@ -149,4 +150,50 @@ export async function saveAnswerController(
     message: "Answer saved successfully",
     data: answer,
   });
+}
+
+
+//get My attempt controller 
+
+export async function getMyAttemptsController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    // Adjust this to match your authentication middleware.
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
+
+    if (
+      !Number.isInteger(page) ||
+      !Number.isInteger(limit) ||
+      page < 1 ||
+      limit < 1 ||
+      limit > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Page must be positive and limit must be between 1 and 100.",
+      });
+    }
+
+    const result = await getMyAttempts(userId, page, limit);
+
+    return res.status(200).json({
+      success: true,
+      message: "Attempt history fetched successfully.",
+      data: result.attempts,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+  }
 }

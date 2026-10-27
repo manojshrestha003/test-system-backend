@@ -595,3 +595,64 @@ export const attemptAnswers = pgTable(
     ),
   }),
 );
+
+//Schema for question assigned to an attempt
+
+// export const attemptQuestions  = pgTable (
+//   "attempt_questions", {
+//     id: uuid("id").defaultRandom().primaryKey(),
+//     attemptId: uuid("attempt_id").notNull().references(()=> attempts.id, {onDelete: "cascade"}),
+//     questionId: uuid("question_id").notNull().references(()=> questions.id),
+//     questionOrder: integer("question_order").notNull(),
+//     marks: decimal("marks", {
+//       precision: 5,
+//       scale:2
+//     }).default("1.00").notNull(),
+//     createdAt: timestamp("created_at", {
+//       withTimezone: true
+//     }).defaultNow().notNull(),
+//   },
+//   (table)=>({
+//     attemptQuestionUnique: unique().on(
+//       table.attemptId,
+//       table.questionId
+//     )
+//   })
+// )
+export const attemptQuestions = pgTable(
+  "attempt_questions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "cascade" }),
+
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id),
+
+    questionOrder: integer("question_order").notNull(),
+
+    // Preserve the marks assigned when this attempt started.
+    marks: decimal("marks", {
+      precision: 5,
+      scale: 2,
+    })
+      .default("1.00")
+      .notNull(),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    attemptQuestionUnique: unique().on(
+      table.attemptId,
+      table.questionId,
+    ),
+  }),
+);
+
