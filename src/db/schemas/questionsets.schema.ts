@@ -1,7 +1,7 @@
 import { pgTable, uuid, varchar, text, decimal, integer,boolean, timestamp } from "drizzle-orm/pg-core"
 import { categories } from "./categories.schema.js"
 
-export const questionSets =  pgTable("question_sets", {
+export const questionSets =  pgTable("questuin_stes", {
   id: uuid("id")
     .defaultRandom()
     .primaryKey(),
