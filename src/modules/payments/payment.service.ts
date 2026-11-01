@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../config/db.js";
 
-import { payments, purchases, questionSets } from "../../db/schema.js";
+import { payments, purchases, questionSets } from "../../db/index.js";
 
 import type { ConfirmPaymentInput, CreatePaymentInput } from "./payment.schema.js";
 import { AppError } from "../../utils/appError.js";

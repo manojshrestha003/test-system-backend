@@ -72,7 +72,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 app.listen(env.PORT, () => {
-  console.log(`Server running on http://localhost:${env.PORT}`);
+  console.log(`Server running on  PORT ${env.PORT}`);
 });
 
 export default app;

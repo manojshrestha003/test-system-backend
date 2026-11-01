@@ -1,6 +1,6 @@
 import {and, eq, gt, ilike, ne, or, type Update} from "drizzle-orm"
 import { db } from "../../config/db.js";
-import { questionSets, categories, purchases } from "../../db/schema.js";
+import { questionSets, categories, purchases } from "../../db/index.js";
 import { AppError } from "../../utils/appError.js";
 
 

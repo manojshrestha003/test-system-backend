@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "../config/db.js";
 
-import { users } from "../db/schema.js";
+import { users } from "../db/index.js";
 
 import { getVerificationOtp, deleteVerificationOtp } from "../modules/users/otp.service.js";
 

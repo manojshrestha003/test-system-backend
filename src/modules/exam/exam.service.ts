@@ -1,7 +1,7 @@
 import { and, count, eq, gt } from "drizzle-orm";
 
 import { db } from "../../config/db.js";
-import { exams, purchases, questionSets, questions } from "../../db/schema.js";
+import { exams, purchases, questionSets, questions } from "../../db/index.js";
 
 import type { CreateExamInput } from "./exam.schema.js";
 import { AppError } from "../../utils/appError.js";

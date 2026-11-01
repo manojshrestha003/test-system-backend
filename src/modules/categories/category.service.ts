@@ -1,6 +1,6 @@
 import { count, desc, eq, ilike } from "drizzle-orm";
 import { db } from "../../config/db.js";
-import { categories } from "../../db/schema.js";
+import { categories } from "../../db/index.js";
 import { AppError } from "../../utils/appError.js";
 
 import type {
