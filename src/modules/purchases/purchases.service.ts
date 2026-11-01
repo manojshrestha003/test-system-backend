@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "../../config/db.js";
 
-import { purchases, questionSets } from "../../db/schema.js";
+import { purchases, questionSets } from "../../db/index.js";
 import type { CreatePurchaseInput } from "./purchase.schema.js";
 import { AppError } from "../../utils/appError.js";
 

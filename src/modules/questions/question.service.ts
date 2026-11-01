@@ -5,7 +5,7 @@ import {
   questionOptions,
   questions,
   questionSets,
-} from "../../db/schema.js";
+} from "../../db/index.js";
 
 import type { CreateQuestionInput, UpdateQuestionInput } from "./question.schema.js";
 

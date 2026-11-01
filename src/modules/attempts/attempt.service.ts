@@ -1,5 +1,4 @@
 import { and, eq, gt, count, desc } from "drizzle-orm";
-
 import { db } from "../../config/db.js";
 import { AppError } from "../../utils/appError.js";
 
@@ -10,7 +9,7 @@ import {
   questions,
   questionOptions,
   attemptAnswers,
-} from "../../db/schema.js";
+} from "../../db/index.js";
 import type { SaveAnswerInput } from "./attempt-answer.schema.js";
 
 export async function createAttempt(
@@ -278,27 +277,30 @@ async function gradeAttempt(attemptId: string) {
 }
 
 //Result breakdown for an already submitted attempt, so the client can rebuild
-//the result screen after a reload.
 export async function getAttemptResult(
   userId: string,
   attemptId: string,
 ) {
-  const attempt =
-    await db.query.attempts.findFirst({
-      where: and(
-        eq(attempts.id, attemptId),
-        eq(attempts.userId, userId),
-      ),
-    });
+  const attempt = await db.query.attempts.findFirst({
+    where: and(
+      eq(attempts.id, attemptId),
+      eq(attempts.userId, userId),
+    ),
+  });
 
   if (!attempt) {
     throw new AppError("Attempt not found", 404);
   }
 
-  const exam =
-    await db.query.exams.findFirst({
-      where: eq(exams.id, attempt.examId),
-    });
+  if(attempt.status === "IN_PROGRESS"){
+    throw new AppError(
+      "You must complete exam before viewing result"
+    )
+  }
+
+  const exam = await db.query.exams.findFirst({
+    where: eq(exams.id, attempt.examId),
+  });
 
   if (!exam) {
     throw new AppError("Exam not found", 404);
@@ -307,11 +309,19 @@ export async function getAttemptResult(
   const { score, correctCount, answeredCount } =
     await gradeAttempt(attemptId);
 
+  const totalMarks = Number(exam.totalMarks);
+
+  const percentage =
+    totalMarks > 0
+      ? Number(((score / totalMarks) * 100).toFixed(2))
+      : 0;
+
   return {
     attempt,
     result: {
       score,
-      totalMarks: exam.totalMarks,
+      totalMarks,
+      percentage,
       passingMarks: exam.passingMarks,
       passed: score >= Number(exam.passingMarks),
       correctCount,
@@ -329,6 +339,7 @@ export async function getAttemptResult(
 
 
 
+
 //attemptes anser 
 export async function saveAnswer(
   userId: string,
@@ -336,7 +347,7 @@ export async function saveAnswer(
   questionId: string,
   data: SaveAnswerInput,
 ) {
-  // 1. Find attempt
+  //  Find attempt
   const attempt =
     await db.query.attempts.findFirst({
       where: and(
@@ -355,7 +366,7 @@ export async function saveAnswer(
     throw new AppError("Attempt not found", 404);
   }
 
-  // 2. Check attempt status
+  // Check attempt status
   if (
     attempt.status !==
     "IN_PROGRESS"
@@ -366,7 +377,7 @@ export async function saveAnswer(
     );
   }
 
-  // 3. Check time
+  //  Check time
   const now = new Date();
 
   if (now > attempt.endsAt) {
@@ -389,7 +400,7 @@ export async function saveAnswer(
     );
   }
 
-  // 4. Check question
+  // Check question
   const question =
     await db.query.questions.findFirst({
       where: and(
@@ -408,7 +419,7 @@ export async function saveAnswer(
     throw new AppError("Question not found", 404);
   }
 
-  // 5. Make sure question belongs to this exam
+  //  Make sure question belongs to this exam
   const exam =
     await db.query.exams.findFirst({
       where: eq(
@@ -428,7 +439,7 @@ export async function saveAnswer(
     );
   }
 
-  // 6. Check selected option
+  //  Check selected option
   const option =
     await db.query.questionOptions.findFirst({
       where: and(
@@ -450,7 +461,7 @@ export async function saveAnswer(
     );
   }
 
-  // 7. Check existing answer
+  // Check existing answer
   const existingAnswer =
     await db.query.attemptAnswers.findFirst({
       where: and(
@@ -465,7 +476,7 @@ export async function saveAnswer(
       ),
     });
 
-  // 8. Update existing answer
+  // Update existing answer
   if (existingAnswer) {
     const [updatedAnswer] =
       await db
@@ -487,7 +498,7 @@ export async function saveAnswer(
     return updatedAnswer;
   }
 
-  // 9. Create answer
+  //  Create answer
   const [answer] =
     await db
       .insert(attemptAnswers)
@@ -536,7 +547,7 @@ export async function getMyAttempts(
     .limit(limit)
     .offset(offset);
 
-  const total = Number(countResult.total);
+  const total = Number(countResult?.total ?? 0);
 
   return {
     attempts: rows,

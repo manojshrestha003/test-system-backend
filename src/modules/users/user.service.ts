@@ -1,7 +1,7 @@
 import { eq, and, ne } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "../../config/db.js";
-import { users} from "../../db/schema.js";
+import { users} from "../../db/index.js";
 import type { CreateUserInput, LoginInput, UpdateUserInput, UserStatus } from "./user.types.js";
 import { generateOtp } from "../../utils/generateOtp.js";
 import { saveVerificationOtp, savePasswordResetOtp, getPasswordResetOtp, deletePasswordResetOtp } from "./otp.service.js";
