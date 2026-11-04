@@ -50,7 +50,7 @@ app.use("/api/v3", attemptRoutes);
 app.use("/api/v3/purchases", purchaseRoutes);
 app.use("/api/v3/payments", paymentRoutes);
 app.use("/api/v3/exam", examRoutes)
-app.use("/api/v3/dashboard/overview", adminRoutes)
+app.use("/api/v3/dashboard", adminRoutes)
 
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -64,9 +64,9 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     });
   }
 
-  const statusCode = err instanceof AppError ? err.statusCode : 500;
-  const message =
-    err instanceof Error ? err.message : "Internal server error";
+  const isAppError = err instanceof AppError;
+  const statusCode = isAppError ? err.statusCode : 500;
+  const message = isAppError ? err.message : "Internal Server Error";
   return res.status(statusCode).json({
     success: false,
     message,

@@ -5,7 +5,7 @@ import { getDashboardOverviewController } from "./admin.controller.js";
 
 const router = Router() 
 
-router.get("/", authenticate, authorize("ADMIN"), getDashboardOverviewController)
+router.get("/overview", authenticate, authorize("ADMIN"), getDashboardOverviewController)
 
 export default router
 
