@@ -20,13 +20,13 @@ const createQuestionSetController  = async(req: Request, res: Response) =>{
 }
 
 const getAllQuestionsetController = async (req: Request, res: Response) =>{
-    const { categoryId, search } = questionSetListQuerySchema.parse(req.query);
-    const questionSets = await getAllQuestionSets(categoryId, search);
+    const { categoryId, search, page, limit } = questionSetListQuerySchema.parse(req.query);
+    const result = await getAllQuestionSets(categoryId, search, page, limit);
 
     return res.status(200).json({
         success: true,
         message: "Questionsets fetched successfully",
-        data: {questionSets}
+        data: result,
     })
 }
 

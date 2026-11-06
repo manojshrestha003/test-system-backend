@@ -1,4 +1,4 @@
-import {and, eq, gt, ilike, ne, or, type Update} from "drizzle-orm"
+import {and, count, desc, eq, gt, ilike, ne, or, type Update} from "drizzle-orm"
 import { db } from "../../config/db.js";
 import { questionSets, categories, purchases } from "../../db/index.js";
 import { AppError } from "../../utils/appError.js";
@@ -55,7 +55,12 @@ const  createQuestionSet = async ( data: CreateQuestionSetInput) =>{
 }
 
 //Get all questionsets
-const getAllQuestionSets = async (categoryId?: string, search?: string) =>{
+const getAllQuestionSets = async (
+  categoryId?: string,
+  search?: string,
+  page = 1,
+  limit = 10,
+) =>{
     const filters = [eq(questionSets.isActive, true)];
 
     if (categoryId) {
@@ -73,8 +78,10 @@ const getAllQuestionSets = async (categoryId?: string, search?: string) =>{
       );
     }
 
-    return  await 
-       db.select({
+    const where = and(...filters);
+    const offset = (page - 1) * limit;
+    const [questionSetRows, countRows] = await Promise.all([
+      db.select({
         id: questionSets.id,
         categoryId: questionSets.categoryId,
         title: questionSets.title,
@@ -88,7 +95,28 @@ const getAllQuestionSets = async (categoryId?: string, search?: string) =>{
        })
        .from(questionSets)
        .innerJoin(categories, eq(questionSets.categoryId, categories.id))
-       .where(and(...filters))
+       .where(where)
+       .orderBy(desc(questionSets.createdAt), desc(questionSets.id))
+       .limit(limit)
+       .offset(offset),
+      db
+        .select({ total: count() })
+        .from(questionSets)
+        .innerJoin(categories, eq(questionSets.categoryId, categories.id))
+        .where(where),
+    ]);
+
+    const total = Number(countRows[0]?.total ?? 0);
+
+    return {
+      questionSets: questionSetRows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
 
 }
 
