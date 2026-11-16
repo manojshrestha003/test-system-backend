@@ -4,7 +4,7 @@ import { questionSets , users,
   exams,
   purchases,
   attempts, } from "../../db/index.js";
-import { count, eq , sql , sum} from "drizzle-orm";
+import { count, eq , sql , desc, sum} from "drizzle-orm";
 import { payments } from "../../db/index.js";
 
 
@@ -115,4 +115,41 @@ const getRevenueStatistics = async () =>{
   };
 }
 
-export { getDashboardOverview, getRevenueStatistics }
+//GET recent purchases 
+const getRecentPurchases = async (page =1, limit =10) =>{
+  const offset = (page - 1) * limit;
+
+  const data = await db.query.purchases.findMany({
+    limit,
+    offset,
+    orderBy: [desc(purchases.createdAt)],
+    with: {
+      user: {
+        columns: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+      questionSet: {
+        columns: {
+          id: true,
+          title: true,
+        },
+      },
+    },
+  });
+
+  return {
+    data,
+    pagination: {
+      page,
+      limit,
+      count: data.length,
+    },
+  };
+
+}
+
+
+export { getDashboardOverview, getRevenueStatistics, getRecentPurchases }

@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
-import { getDashboardOverview, getRevenueStatistics } from "./admin.service.js";
+import { getDashboardOverview, getRevenueStatistics, getRecentPurchases } from "./admin.service.js";
 
+
+//Dashboard overview
 const getDashboardOverviewController = async (
   _req: Request,
   res: Response,
@@ -13,6 +15,7 @@ const getDashboardOverviewController = async (
   });
 };
 
+//revenue statistics 
 const revenueStatisticsController = async(req:Request, res: Response) =>{
   try {
     const revenue = await getRevenueStatistics();
@@ -26,5 +29,27 @@ const revenueStatisticsController = async(req:Request, res: Response) =>{
   }  
 }
 
-export { getDashboardOverviewController, revenueStatisticsController };
+//refcent purchase  controller 
+const recentPurchasesController = async (   req: Request,
+  res: Response,
+) =>{
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number(req.query.limit) || 10),
+    );
+
+    const result = await getRecentPurchases(page, limit);
+
+    return res.status(200).json({
+      success: true,
+      message: "Recent purchases fetched successfully",
+      data: result,
+    });
+  } catch (error) {
+  }
+}
+
+export { getDashboardOverviewController, revenueStatisticsController, recentPurchasesController };
 
