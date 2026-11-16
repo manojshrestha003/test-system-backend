@@ -4,7 +4,8 @@ import { questionSets , users,
   exams,
   purchases,
   attempts, } from "../../db/index.js";
-import { count, eq } from "drizzle-orm";
+import { count, eq , sql , sum} from "drizzle-orm";
+import { payments } from "../../db/index.js";
 
 
 const getDashboardOverview = async () =>{
@@ -66,4 +67,52 @@ const getDashboardOverview = async () =>{
 
 }
 
-export { getDashboardOverview }
+const getRevenueStatistics = async () =>{
+  const totalRevenue = await db
+    .select({
+      currency: payments.currency,
+      amount: sum(payments.amount),
+    })
+    .from(payments)
+    .where(eq(payments.status, "SUCCESS"))
+    .groupBy(payments.currency);
+
+  //Total successful payments
+  const totalPayments = await db
+    .select({
+      total: count(),
+    })
+    .from(payments)
+    .where(eq(payments.status, "SUCCESS"));
+
+  //Monthly revenue grouped by currency
+  const month = sql<string>`to_char(${payments.paidAt}, 'YYYY-MM')`;
+
+  const monthlyRevenue = await db
+    .select({
+      month,
+      currency: payments.currency,
+      revenue: sum(payments.amount),
+    })
+    .from(payments)
+    .where(eq(payments.status, "SUCCESS"))
+    .groupBy(month, payments.currency)
+    .orderBy(month);
+
+  return {
+    totalRevenue: totalRevenue.map((item) => ({
+      currency: item.currency,
+      amount: Number(item.amount ?? 0),
+    })),
+
+    totalSuccessfulPayments: totalPayments[0]?.total,
+
+    monthlyRevenue: monthlyRevenue.map((item) => ({
+      month: item.month,
+      currency: item.currency,
+      revenue: Number(item.revenue ?? 0),
+    })),
+  };
+}
+
+export { getDashboardOverview, getRevenueStatistics }
