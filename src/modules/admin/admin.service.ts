@@ -151,5 +151,60 @@ const getRecentPurchases = async (page =1, limit =10) =>{
 
 }
 
+//get recent attempts 
+const getRecentAttempts  = async (page =1 , limit =10) =>{
+    const offset = (page - 1) * limit;
 
-export { getDashboardOverview, getRevenueStatistics, getRecentPurchases }
+  const [data, totalResult] = await Promise.all([
+    db.query.attempts.findMany({
+      limit,
+      offset,
+      orderBy: [desc(attempts.createdAt)],
+      with: {
+        user: {
+          columns: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        exam: {
+          columns: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+    }),
+
+    db.select({ total: count() }).from(attempts),
+  ]);
+
+  const total = totalResult[0]?.total ?? 0;
+
+  return {
+    data: data.map((attempt) => ({
+      id: attempt.id,
+      student: attempt.user,
+      exam: attempt.exam,
+      status: attempt.status,
+      score:
+        attempt.score === null
+          ? null
+          : Number(attempt.score),
+      startedAt: attempt.startedAt,
+      submittedAt: attempt.submittedAt,
+    })),
+
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+
+  
+}
+
+export { getDashboardOverview, getRevenueStatistics, getRecentPurchases, getRecentAttempts }
