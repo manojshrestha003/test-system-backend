@@ -7,8 +7,8 @@ import { generateOtp } from "../../utils/generateOtp.js";
 import { saveVerificationOtp, savePasswordResetOtp, getPasswordResetOtp, deletePasswordResetOtp } from "./otp.service.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../../services/email.service.js";
 import { deleteImage } from "../../services/cloudinary.service.js";
-import { signAuthToken } from "../../utils/jwt.js";
 import { AppError } from "../../utils/appError.js";
+import { issueAuthTokens, revokeUserRefreshTokens } from "./auth-token.service.js";
 
 
 async function sendOtpEmail(email: string): Promise<string> {
@@ -97,7 +97,7 @@ export async function loginUser(data:  LoginInput){
     throw new Error("Invalid email or password");
   }
 
-  const token = await signAuthToken(user);
+  const tokens = await issueAuthTokens(user);
 
   return {
     user: {
@@ -109,7 +109,7 @@ export async function loginUser(data:  LoginInput){
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
     },
-    token,
+    ...tokens,
   };
 }
 
@@ -267,6 +267,10 @@ export async function updateUserStatus(userId: string, status: UserStatus){
       throw new Error("User not found ");
     }
 
+    if (status !== "ACTIVE") {
+      await revokeUserRefreshTokens(userId);
+    }
+
     return updatedUser;
 }
 
@@ -286,6 +290,9 @@ export async function deleteUser(userId: string){
       throw new Error("User not found");
       
      }
+
+     await revokeUserRefreshTokens(userId);
+
      return deletedUser;
 }
 
@@ -345,6 +352,8 @@ export async function resetPassword(email: string, otp: string, newPassword: str
     throw new AppError("Failed to reset password");
   }
 
+  await revokeUserRefreshTokens(user.id);
+
   return updatedUser;
 }
 
@@ -389,6 +398,8 @@ export async function changePassword(userId: string, currentPassword: string, ne
   if (!updatedUser) {
     throw new AppError("Failed to change password");
   }
+
+  await revokeUserRefreshTokens(userId);
 
   return updatedUser;
 }

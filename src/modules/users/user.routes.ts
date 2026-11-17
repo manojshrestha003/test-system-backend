@@ -9,7 +9,9 @@ import { createUserController,
        forgotPasswordController,
        resetPasswordController,
        changePasswordController,
-       getMeController } from "./users.controller.js";
+       getMeController,
+       refreshTokenController,
+       logoutController } from "./users.controller.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { authorize } from "../../middlewares/authorize.middleware.js";
 import { cloudinaryUpload } from "../../config/multer.js";
@@ -21,6 +23,8 @@ const router  = Router();
 router.post("/create-user", createUserController)
 router.post("/verify-email", verifyEmailController)
 router.post("/login", loginUserController)
+router.post("/refresh", refreshTokenController)
+router.post("/logout", logoutController)
 router.post("/forgot-password", forgotPasswordController)
 router.post("/reset-password", resetPasswordController)
 router.post("/change-password", authenticate, changePasswordController)
