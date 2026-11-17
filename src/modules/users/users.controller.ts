@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
+import { z } from "zod";
 import { createUserSchema, verifyEmailSchema, loginSchema, updateUserSchema, 
     userIdSchema, updateUserStatusSchema, forgotPasswordSchema, resetPasswordSchema, 
     changePasswordSchema } from "./user.schema.js";
@@ -7,7 +8,15 @@ import { createUser, loginUser, updateUser, getAllUsers, updateUserStatus,
     deleteUser, requestPasswordReset, resetPassword, changePassword, getMe } from "./user.service.js";
 import { verifyEmail } from "../../services/verifyEmail.service.js";
 import { uploadImage } from "../../services/cloudinary.service.js";
-import { signAuthToken } from "../../utils/jwt.js";
+import {
+    issueAuthTokens,
+    revokeRefreshToken,
+    rotateRefreshToken,
+} from "./auth-token.service.js";
+
+const refreshTokenSchema = z.object({
+    refreshToken: z.string().min(1),
+});
 
 
 export  async function createUserController(req: Request, res: Response){
@@ -34,12 +43,12 @@ export async function verifyEmailController(req: Request, res: Response){
 
     const user = await verifyEmail(data.email, data.otp);
 
-    const token = await signAuthToken(user)
+    const tokens = await issueAuthTokens(user);
 
     return res.status(200).json({
         success: true,
         message: "Email verified successfully",
-        data: {user, token}
+        data: { user, token: tokens.accessToken, ...tokens }
     });
 }
 
@@ -47,12 +56,33 @@ export async function verifyEmailController(req: Request, res: Response){
 export async function loginUserController(req: Request, res: Response){
     const data = loginSchema.parse(req.body);
 
-    const { user, token } = await loginUser(data);
+    const { user, accessToken, refreshToken } = await loginUser(data);
 
     return res.status(200).json({
         success: true,
         message: "Login successful",
-        data: { user, token }
+        data: { user, token: accessToken, refreshToken }
+    });
+}
+
+export async function refreshTokenController(req: Request, res: Response) {
+    const { refreshToken } = refreshTokenSchema.parse(req.body);
+    const tokens = await rotateRefreshToken(refreshToken);
+
+    return res.status(200).json({
+        success: true,
+        message: "Tokens refreshed successfully",
+        data: { token: tokens.accessToken, ...tokens }
+    });
+}
+
+export async function logoutController(req: Request, res: Response) {
+    const { refreshToken } = refreshTokenSchema.parse(req.body);
+    await revokeRefreshToken(refreshToken);
+
+    return res.status(200).json({
+        success: true,
+        message: "Logged out successfully"
     });
 }
 

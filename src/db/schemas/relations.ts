@@ -4,6 +4,8 @@ import { categories } from "./categories.schema.js";
 import { questions, questionOptions } from "./question.schema.js";
 import { purchases, payments } from "./purchase.schema.js";
 import { users } from "./users.schema.js";
+import { attempts, attemptAnswers, attemptQuestions } from "./attempts.schema.js";
+import { exams } from "./exams.schema.js";
 
 export const questionSetsRelations = relations(
   questionSets,
@@ -62,3 +64,31 @@ export const paymentsRelations = relations(
   }),
 );
 
+
+export const attemptsRelations = relations(
+  attempts,
+  ({ one, many }) => ({
+    user: one(users, {
+      fields: [attempts.userId],
+      references: [users.id],
+    }),
+    exam: one(exams, {
+      fields: [attempts.examId],
+      references: [exams.id],
+    }),
+    answers: many(attemptAnswers),
+    questions: many(attemptQuestions),
+  }),
+);
+
+//exam relaions 
+export const examsRelations = relations(
+  exams,
+  ({ one, many }) => ({
+    questionSet: one(questionSets, {
+      fields: [exams.questionSetId],
+      references: [questionSets.id],
+    }),
+    attempts: many(attempts),
+  }),
+);

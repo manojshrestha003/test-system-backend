@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import {veryfyToken } from "../utils/jwt.js";
+import { verifyAccessToken } from "../utils/jwt.js";
 
 
 export async function authenticate(
@@ -30,8 +30,7 @@ export async function authenticate(
       });
     }
 
-    const payload =
-      await veryfyToken(token);
+    const payload = await verifyAccessToken(token);
 
     if (
       typeof payload.sub !== "string" ||

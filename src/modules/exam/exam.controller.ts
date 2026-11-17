@@ -31,7 +31,6 @@ const startExamController = async (req: Request, res: Response) => {
     }
 
     const data = await startExam(userId, examId);
-
     return res.status(200).json({
         success: true,
         message: "Exam started successfully",

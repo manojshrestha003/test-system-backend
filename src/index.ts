@@ -14,6 +14,8 @@ import attemptRoutes from "./modules/attempts/attempt.routes.js";
 import { env } from "./config/env.js";
 import { redis } from "./config/redis.js";
 import { AppError } from "./utils/appError.js";
+import adminRoutes from "./modules/admin/admin.routes.js";
+import aiRoutes from "./modules/ai/ai.route.js";
 
 
 const app = express();
@@ -49,6 +51,8 @@ app.use("/api/v3", attemptRoutes);
 app.use("/api/v3/purchases", purchaseRoutes);
 app.use("/api/v3/payments", paymentRoutes);
 app.use("/api/v3/exam", examRoutes)
+app.use("/api/v3/dashboard", adminRoutes)
+app.use("/api/v3/ai", aiRoutes)
 
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -62,9 +66,9 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     });
   }
 
-  const statusCode = err instanceof AppError ? err.statusCode : 500;
-  const message =
-    err instanceof Error ? err.message : "Internal server error";
+  const isAppError = err instanceof AppError;
+  const statusCode = isAppError ? err.statusCode : 500;
+  const message = isAppError ? err.message : "Internal Server Error";
   return res.status(statusCode).json({
     success: false,
     message,

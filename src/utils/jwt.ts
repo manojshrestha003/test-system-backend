@@ -5,22 +5,31 @@ import { env } from "../config/env.js";
 
 const secret = new TextEncoder().encode(env.JWT_SECRET.trim());
 
-export async function signAuthToken(user: { id: string; email: string; role:
-     string; name: string,  }) {
+export async function signAccessToken(user: {
+  id: string;
+  email: string;
+  role: string;
+  name: string;
+}) {
   return new SignJWT({
-    sub: user.id,
     email: user.email,
     role: user.role,
     name: user.name,
-    status: "ACTIVE",
+    tokenUse: "access",
   })
     .setProtectedHeader({ alg: "HS256" })
+    .setSubject(user.id)
     .setIssuedAt()
-    .setExpirationTime("1d")
+    .setExpirationTime("15m")
     .sign(secret);
 }
 
-export async function veryfyToken(token: string){
-    const {payload} = await jwtVerify(token, secret)
-    return payload
+export async function verifyAccessToken(token: string) {
+  const { payload } = await jwtVerify(token, secret);
+
+  if (payload.tokenUse !== "access") {
+    throw new Error("Invalid token type");
+  }
+
+  return payload;
 }

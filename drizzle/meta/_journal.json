@@ -15,6 +15,13 @@
       "when": 1790507133806,
       "tag": "0001_shallow_sharon_carter",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793520343243,
+      "tag": "0002_rename_question_sets_table",
+      "breakpoints": true
     }
   ]
 }
