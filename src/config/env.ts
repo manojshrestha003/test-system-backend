@@ -17,6 +17,8 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().min(1),
   CLOUDINARY_API_SECRET: z.string().min(1),
   JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
+  GEMINI_API_KEY: z.string().min(1, "GEMINI_API_KEY is required"),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
   REDIS_TOKEN: z.string().min(1).optional(),
 });
 

@@ -61,7 +61,7 @@ export async function loginUserController(req: Request, res: Response){
     return res.status(200).json({
         success: true,
         message: "Login successful",
-        data: { user, token: accessToken, accessToken, refreshToken }
+        data: { user, token: accessToken, refreshToken }
     });
 }
 
