@@ -7,7 +7,7 @@ import { generateQuestionsController } from "./ai.controller.js";
 const router = Router();
 
 router.post(
-  "/generate-questions", authenticate, authorize("ADMIN"), generateQuestionsController
+  "/generate-questions",authenticate, authorize("ADMIN"), generateQuestionsController
 );
 
 export default router;
