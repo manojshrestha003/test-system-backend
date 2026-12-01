@@ -16,6 +16,7 @@ import { redis } from "./config/redis.js";
 import { AppError } from "./utils/appError.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import aiRoutes from "./modules/ai/ai.route.js";
+import notificationRoutes from "./modules/notification/notification.routes.js";
 
 
 const app = express();
@@ -53,6 +54,7 @@ app.use("/api/v3/payments", paymentRoutes);
 app.use("/api/v3/exam", examRoutes)
 app.use("/api/v3/dashboard", adminRoutes)
 app.use("/api/v3/ai", aiRoutes)
+app.use("/api/v3/notifications", notificationRoutes)
 
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

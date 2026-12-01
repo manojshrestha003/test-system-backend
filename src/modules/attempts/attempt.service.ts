@@ -9,6 +9,7 @@ import {
   questions,
   questionOptions,
   attemptAnswers,
+  notifications,
 } from "../../db/index.js";
 import type { SaveAnswerInput } from "./attempt-answer.schema.js";
 
@@ -211,8 +212,8 @@ export async function submitAttempt(
       ? "EXPIRED"
       : "COMPLETED";
 
-  const [updatedAttempt] =
-    await db
+  const finalAttempt = await db.transaction(async (tx) => {
+    const [updatedAttempt] = await tx
       .update(attempts)
       .set({
         status,
@@ -224,11 +225,28 @@ export async function submitAttempt(
         and(
           eq(attempts.id, attemptId),
           eq(attempts.userId, userId),
+          eq(attempts.status, "IN_PROGRESS"),
         ),
       )
       .returning();
 
-  const finalAttempt = updatedAttempt ?? attempt;
+    if (!updatedAttempt) {
+      throw new AppError(
+        "This attempt cannot be submitted",
+        409,
+      );
+    }
+
+    await tx.insert(notifications).values({
+      userId,
+      type: "EXAM_RESULT",
+      title: "Your exam result is ready",
+      message: `Your result for ${exam.title} is available.`,
+      data: { attemptId },
+    });
+
+    return updatedAttempt;
+  });
 
   return {
     attempt: finalAttempt,
