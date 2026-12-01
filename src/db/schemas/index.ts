@@ -7,3 +7,4 @@ export * from "./purchase.schema.js";
 export * from "./exams.schema.js";
 export * from "./attempts.schema.js";
 export * from "./relations.js";
+export * from "./notification.schema.js";
