@@ -41,7 +41,7 @@ export  async function createUserController(req: Request, res: Response){
 export async function verifyEmailController(req: Request, res: Response){
     const data = verifyEmailSchema.parse(req.body);
 
-    const user = await verifyEmail(data.email, data.otp);
+    const user = await verifyEmail(data.email, data.otp, data.invitationToken);
 
     const tokens = await issueAuthTokens(user);
 

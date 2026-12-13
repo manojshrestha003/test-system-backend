@@ -10,7 +10,7 @@ import { createQuestionSetSchema, updateQuestionSetSchema,
 const createQuestionSetController  = async(req: Request, res: Response) =>{
     const data = createQuestionSetSchema.parse(req.body)
 
-    const questionSet =  await createQuestionSet(data);
+    const questionSet =  await createQuestionSet(req.user!, data);
 
     return res.status(201).json({
         success: true,
@@ -22,7 +22,7 @@ const createQuestionSetController  = async(req: Request, res: Response) =>{
 
 const getAllQuestionsetController = async (req: Request, res: Response) =>{
     const { categoryId, search, page, limit } = questionSetListQuerySchema.parse(req.query);
-    const result = await getAllQuestionSets(categoryId, search, page, limit);
+    const result = await getAllQuestionSets(req.user!, categoryId, search, page, limit);
 
     return res.status(200).json({
         success: true,
@@ -33,8 +33,8 @@ const getAllQuestionsetController = async (req: Request, res: Response) =>{
 
 const getQuestionSetByIdController = async (req: Request, res: Response) =>{
     const { questionSetId } = questionSetIdParamSchema.parse(req.params);
-    
-    const questionSet = await getQuestionSetById(questionSetId);
+
+    const questionSet = await getQuestionSetById(req.user!, questionSetId);
 
     return res.status(200).json({
         success: true,
@@ -54,7 +54,7 @@ const checkQuestionSetAccessController = async (req: Request, res: Response) => 
         });
     }
 
-    const access = await checkQuestionSetAcces(userId, questionSetId);
+    const access = await checkQuestionSetAcces(req.user!, questionSetId);
 
     return res.status(200).json({
         success: true,
@@ -68,7 +68,7 @@ const updateQuestionsetController = async (req: Request, res: Response) =>{
 
     const data = updateQuestionSetSchema.parse(req.body);
 
-    const questionSet = await updateQuestionSet(questionSetId, data);
+    const questionSet = await updateQuestionSet(req.user!, questionSetId, data);
 
     return res.status(200).json({
         success: true,
@@ -77,11 +77,11 @@ const updateQuestionsetController = async (req: Request, res: Response) =>{
     })
 }
 
-const deleteQUestionSetController =  async(req:Request, res: Response)=>{   
+const deleteQUestionSetController =  async(req:Request, res: Response)=>{
     const { questionSetId } = questionSetIdParamSchema.parse(req.params);
-    
-      const question = await deleteQuestionSet(questionSetId);
-    
+
+      const question = await deleteQuestionSet(req.user!, questionSetId);
+
       return res.status(200).json({
         success: true,
         message: "Question set  deleted successfully",
@@ -93,7 +93,7 @@ const deleteQUestionSetController =  async(req:Request, res: Response)=>{
 const updateStatusController = async (req: Request, res: Response) =>{
     const {questionSetId} = questionSetIdParamSchema.parse(req.params)
 
-    const questionSet =  await updateStatus(questionSetId)
+    const questionSet =  await updateStatus(req.user!, questionSetId)
 
     return res.status(200).json({
         status: true,
@@ -117,7 +117,7 @@ const getQuestionSetExamsController = async (
     });
   }
 
-  const exams = await getExamsByQuestionSet(userId, questionSetId);
+  const exams = await getExamsByQuestionSet(req.user!, questionSetId);
 
   return res.status(200).json({
     success: true,
@@ -126,7 +126,7 @@ const getQuestionSetExamsController = async (
   });
 };
 
-export {createQuestionSetController, getAllQuestionsetController, 
-    getQuestionSetByIdController, updateQuestionsetController, 
+export {createQuestionSetController, getAllQuestionsetController,
+    getQuestionSetByIdController, updateQuestionsetController,
     deleteQUestionSetController, updateStatusController,
     checkQuestionSetAccessController, getQuestionSetExamsController}

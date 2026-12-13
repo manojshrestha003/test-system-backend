@@ -75,4 +75,13 @@ export async function sendPasswordResetEmail({
   }
 }
 
-
+export async function sendStudentInvitationEmail(email: string, adminName: string, token: string) {
+  const link = new URL("/auth/register", env.CORS_ORIGIN);
+  link.hash = new URLSearchParams({ invitation: token, email }).toString();
+  await transporter.sendMail({
+    from: env.EMAIL_FROM,
+    to: email,
+    subject: "Student registration invitation",
+    text: `${adminName} invited you to register as their student. Open ${link.href} and verify your email within seven days to join.`,
+  });
+}

@@ -1,4 +1,6 @@
-import { eq } from "drizzle-orm";
+import { redeemStudentInvitation } from "../modules/admin/invitations.service.js";
+import { AppError } from "../utils/appError.js";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "../config/db.js";
 
@@ -6,7 +8,7 @@ import { users } from "../db/index.js";
 
 import { getVerificationOtp, deleteVerificationOtp } from "../modules/users/otp.service.js";
 
-export async function verifyEmail(email: string, otp: string){
+export async function verifyEmail(email: string, otp: string, invitationToken?: string){
     const user  = await db.query.users.findFirst({
         where: eq(users.email, email)
     })
@@ -29,14 +31,16 @@ export async function verifyEmail(email: string, otp: string){
         throw new Error("Envalid otp")
 
     }
-    const [updatedUser] = await db
+    const verified = await db.transaction(async tx => {
+      if (invitationToken) await redeemStudentInvitation(tx, invitationToken, user.id, email);
+      const [updatedUser] = await tx
         .update(users)
         .set({
           emailVerified: true,
           emailVerifiedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(users.id, user.id))
+        .where(and(eq(users.id, user.id), eq(users.email, email), eq(users.emailVerified, false)))
         .returning({
           id: users.id,
           name: users.name,
@@ -44,15 +48,9 @@ export async function verifyEmail(email: string, otp: string){
           role: users.role,
           emailVerified: users.emailVerified,
         });
-    
-      await deleteVerificationOtp(email);
-    
-      if(!updatedUser){
-        throw new Error("Failed to verify email");
-      }
-
+      if (!updatedUser) throw new AppError("Email verification has changed", 409);
       return updatedUser;
-
-
-
+    });
+    await deleteVerificationOtp(email);
+    return verified;
 }

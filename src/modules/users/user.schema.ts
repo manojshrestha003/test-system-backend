@@ -61,6 +61,7 @@ export const updateUserRoleSchema = z.object({
 });
 
 export const verifyEmailSchema = z.object({
+  invitationToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   email: z
     .string()
     .trim()

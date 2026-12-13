@@ -1,3 +1,4 @@
+import { categoryIdScope, questionSetIdScope } from "../admin/content-access.service.js";
 import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "../../config/db.js";
@@ -10,10 +11,11 @@ import {
     type AccessActor,
 } from "../admin/student-access.service.js";
 
-const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
+const createPurchase = async (actor: AccessActor, data: CreatePurchaseInput) => {
     const questionSet = await db.query.questionSets.findFirst({
         where: and(
             eq(questionSets.id, data.questionSetId),
+            categoryIdScope(actor, questionSets.categoryId),
             eq(questionSets.isActive, true)
         )
     }) 
@@ -22,7 +24,7 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
     }  
     const existingPruchase = await db.query.purchases.findFirst({
         where: and(
-            eq(purchases.userId,  userId),
+            eq(purchases.userId,  actor.id),
             eq(purchases.questionSetId, data.questionSetId),
             eq(purchases.status, "COMPLETED")
         )
@@ -34,7 +36,7 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
 
     const pendingPurchases = await db.query.purchases.findFirst({
         where: and(
-            eq(purchases.userId, userId),
+            eq(purchases.userId, actor.id),
             eq(purchases.questionSetId, data.questionSetId),
             eq(purchases.status, "PENDING")
         )
@@ -47,7 +49,7 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
             const [purchase] = await db
                 .insert(purchases)
                 .values({
-                    userId,
+                    userId: actor.id,
                     questionSetId: data.questionSetId,
                     amount: questionSet.price,
                     currency: questionSet.currency,
@@ -63,7 +65,7 @@ const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
 
             const purchase = await db.query.purchases.findFirst({
                 where: and(
-                    eq(purchases.userId, userId),
+                    eq(purchases.userId, actor.id),
                     eq(purchases.questionSetId, data.questionSetId),
                     eq(purchases.status, "PENDING"),
                 ),
@@ -95,15 +97,15 @@ const getAllPurchases = async (actor: AccessActor) => {
     }
 
     return db.query.purchases.findMany({
-        where: getStudentScope(actor, purchases.userId),
+        where: and(getStudentScope(actor, purchases.userId), questionSetIdScope(actor, purchases.questionSetId)),
         orderBy: desc(purchases.createdAt),
     });
 }
 
 //Get all purchases made by the authenticated user, with the question set inlined
-const getPurchasesByUser = async (userId: string) => {
+const getPurchasesByUser = async (actor: AccessActor) => {
     return db.query.purchases.findMany({
-        where: eq(purchases.userId, userId),
+        where: and(eq(purchases.userId, actor.id), actor.role === "ADMIN" ? questionSetIdScope(actor, purchases.questionSetId) : undefined),
         orderBy: desc(purchases.createdAt),
         with: { questionSet: true },
     });

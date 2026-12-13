@@ -13,7 +13,7 @@ const createPurchaseController = async(req:Request, res: Response)=>{
         });
     }
 
-    const { purchase, created } = await createPurchase(userId, data)
+    const { purchase, created } = await createPurchase(req.user!, data)
     return res.status(created ? 201 : 200).json({
         success: true,
         message: created ? "Purchase created successfully" : "Purchase already exists",
@@ -41,7 +41,7 @@ const getMyPurchasesController = async (req: Request, res: Response) => {
         });
     }
 
-    const purchases = await getPurchasesByUser(userId);
+    const purchases = await getPurchasesByUser(req.user!);
 
     return res.status(200).json({
         success: true,

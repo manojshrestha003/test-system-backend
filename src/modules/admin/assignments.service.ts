@@ -12,7 +12,7 @@ function isUniqueViolation(error: unknown) {
   );
 }
 
-async function assertAssignableUsers(
+export async function assertAssignableUsers(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   adminId: string,
   studentId: string,
