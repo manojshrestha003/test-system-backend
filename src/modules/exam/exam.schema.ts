@@ -45,3 +45,16 @@ export const createExamSchema = z.object({
 
 export type CreateExamInput =
   z.infer<typeof createExamSchema>;
+
+export const examIdParams = z.object({ examId: z.string().uuid("Invalid exam ID") });
+
+export const examListQuerySchema = z.object({
+  search: z.string().trim().max(150).optional(),
+});
+
+export const updateExamSchema = createExamSchema.partial()
+  .extend({ randomizeQuestions: z.boolean().optional() })
+  .strict()
+  .refine(data => Object.keys(data).length > 0, "Provide at least one exam field");
+
+export type UpdateExamInput = z.infer<typeof updateExamSchema>;

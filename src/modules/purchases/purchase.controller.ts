@@ -22,7 +22,7 @@ const createPurchaseController = async(req:Request, res: Response)=>{
 }
 
 const getAllPurchasesController = async (req: Request, res: Response) => {
-    const purchases = await getAllPurchases();
+    const purchases = await getAllPurchases(req.user!);
 
     return res.status(200).json({
         success: true,

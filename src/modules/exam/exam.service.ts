@@ -1,17 +1,17 @@
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, count, eq, gt, ilike, or } from "drizzle-orm";
 
 import { db } from "../../config/db.js";
 import { exams, purchases, questionSets, questions } from "../../db/index.js";
 
-import type { CreateExamInput } from "./exam.schema.js";
+import type { CreateExamInput, UpdateExamInput } from "./exam.schema.js";
 import { AppError } from "../../utils/appError.js";
 
-const createExam = async (data: CreateExamInput) => {
-    const questionSet = await db.query.questionSets.findFirst({
+const validateQuestionCount = async (questionSetId: string, totalQuestions: number, connection: Pick<typeof db, "select" | "query">) => {
+    const questionSet = await connection.query.questionSets.findFirst({
         where: and(
             eq(
                 questionSets.id,
-                data.questionSetId
+                questionSetId
             ),
             eq(
                 questionSets.isActive,
@@ -24,7 +24,7 @@ const createExam = async (data: CreateExamInput) => {
         throw new AppError("Question set not found or inactive", 404)
     }
 
-    const [result] =  await db.select({
+    const [result] =  await connection.select({
         count: count()
     })
     .from(questions)
@@ -32,7 +32,7 @@ const createExam = async (data: CreateExamInput) => {
         and(
             eq(
                 questions.questionSetId,
-                data.questionSetId
+                questionSetId
             ),
             eq(
                 questions.isActive,
@@ -43,21 +43,26 @@ const createExam = async (data: CreateExamInput) => {
 
    const availableQuestions = Number(result?.count ?? 0);
 
-   if(data.totalQuestions > availableQuestions){
+   if(totalQuestions > availableQuestions){
     throw new AppError(`Only ${availableQuestions} active questions are available`, 400)
    }
 
-   const totalMarks  = Number(data.totalMarks);
+};
 
-   const passingMarks  = Number(data.passingMarks)
-
-   if(passingMarks > totalMarks){
+const validateMarks = (passingMarks: string, totalMarks: string) => {
+   if(Number(passingMarks) > Number(totalMarks)){
     throw new AppError("Passing marks cannot be greater than total marks", 400)
 
    }
 
+};
+
+const createExam = async (data: CreateExamInput, adminId: string) => {
+   await validateQuestionCount(data.questionSetId, data.totalQuestions, db);
+   validateMarks(data.passingMarks, data.totalMarks);
    const [exam] = await db.insert(exams)
           .values({
+            createdBy: adminId,
             questionSetId: data.questionSetId,
             title: data.title,
             description: data.description,
@@ -256,4 +261,41 @@ const getExamsByQuestionSet = async (
   });
 };
 
-export {createExam, startExam, getExamsByQuestionSet}
+const listAdminExams = (adminId: string, search?: string) => {
+    let searchFilter;
+    if (search) {
+        const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+        searchFilter = or(ilike(exams.title, pattern), ilike(exams.description, pattern));
+    }
+    return db.query.exams.findMany({
+        where: and(eq(exams.createdBy, adminId), eq(exams.isActive, true), searchFilter),
+        orderBy: (exams, { desc }) => [desc(exams.createdAt), desc(exams.id)],
+    });
+};
+
+const activeOwnedExam = (examId: string, adminId: string) =>
+    and(eq(exams.id, examId), eq(exams.createdBy, adminId), eq(exams.isActive, true));
+
+const updateExam = (examId: string, adminId: string, changes: UpdateExamInput) =>
+    db.transaction(async tx => {
+        const where = activeOwnedExam(examId, adminId);
+        const [exam] = await tx.select().from(exams).where(where).for("update");
+        if (!exam) throw new AppError("Exam not found", 404);
+
+        validateMarks(changes.passingMarks ?? exam.passingMarks, changes.totalMarks ?? exam.totalMarks);
+        if (changes.questionSetId !== undefined || changes.totalQuestions !== undefined) {
+            await validateQuestionCount(changes.questionSetId ?? exam.questionSetId,
+                changes.totalQuestions ?? exam.totalQuestions, tx);
+        }
+        const [updated] = await tx.update(exams).set({ ...changes, updatedAt: new Date() })
+            .where(where).returning();
+        return updated;
+    });
+
+const deleteExam = async (examId: string, adminId: string) => {
+    const [deleted] = await db.update(exams).set({ isActive: false, updatedAt: new Date() })
+        .where(activeOwnedExam(examId, adminId)).returning({ id: exams.id });
+    if (!deleted) throw new AppError("Exam not found", 404);
+};
+
+export {createExam, startExam, getExamsByQuestionSet, listAdminExams, updateExam, deleteExam}

@@ -8,3 +8,4 @@ export * from "./exams.schema.js";
 export * from "./attempts.schema.js";
 export * from "./relations.js";
 export * from "./notification.schema.js";
+export * from "./admin-student-assignments.schema.js";

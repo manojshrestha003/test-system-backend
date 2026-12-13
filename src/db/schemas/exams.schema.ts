@@ -1,8 +1,10 @@
 import { pgTable, uuid, varchar, text, integer, boolean, timestamp, decimal } from "drizzle-orm/pg-core";
 import { questionSets } from "./questionsets.schema.js";
+import { users } from "./users.schema.js";
 
 export const exams = pgTable("exams", {
   id: uuid("id").defaultRandom().primaryKey(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
 
   questionSetId: uuid("question_set_id")
     .notNull()

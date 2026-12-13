@@ -1,15 +1,33 @@
 import { Router } from "express";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { authorize } from "../../middlewares/authorize.middleware.js";
-import { getDashboardOverviewController,revenueStatisticsController,
-    recentPurchasesController, recentAttemptsController} from "./admin.controller.js";
+import {
+  adminDashboardController,
+  getDashboardOverviewController,
+  revenueStatisticsController,
+  recentPurchasesController,
+  recentAttemptsController,
+  assignStudentController,
+  unassignStudentController,
+  studentPurchasesController,
+  studentAttemptsController,
+  studentAttemptResultController,
+} from "./admin.controller.js";
 
-const router = Router() 
+const router = Router();
 
-router.get("/overview", authenticate, authorize("ADMIN"), getDashboardOverviewController)
-router.get("/revenue-statistics", authenticate, authorize("ADMIN"), revenueStatisticsController)
-router.get("/recent-purchase", authenticate, authorize("ADMIN"), recentPurchasesController)
-router.get("/recent-attempts", authenticate, authorize("ADMIN"), recentAttemptsController)
+const admins = ["ADMIN", "SUPER_ADMIN"];
 
-export default router
+router.get("/", authenticate, authorize(...admins), adminDashboardController);
+router.get("/overview", authenticate, authorize(...admins), getDashboardOverviewController);
+router.get("/revenue-statistics", authenticate, authorize(...admins), revenueStatisticsController);
+router.get("/recent-purchase", authenticate, authorize(...admins), recentPurchasesController);
+router.get("/recent-attempts", authenticate, authorize(...admins), recentAttemptsController);
+router.get("/students/:studentId/purchases", authenticate, authorize(...admins), studentPurchasesController);
+router.get("/students/:studentId/attempts", authenticate, authorize(...admins), studentAttemptsController);
+router.get("/students/:studentId/attempts/:attemptId/result", authenticate, authorize(...admins), studentAttemptResultController);
+router.put("/students/:studentId/assignment", authenticate, authorize("SUPER_ADMIN"), assignStudentController);
+router.delete("/students/:studentId/assignment", authenticate, authorize("SUPER_ADMIN"), unassignStudentController);
+
+export default router;
 

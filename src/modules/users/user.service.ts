@@ -1,7 +1,7 @@
-import { eq, and, ne } from "drizzle-orm";
+import { eq, and, isNull, ne } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "../../config/db.js";
-import { users} from "../../db/index.js";
+import { adminStudentAssignments, users} from "../../db/index.js";
 import type { CreateUserInput, LoginInput, UpdateUserInput, UserStatus } from "./user.types.js";
 import { generateOtp } from "../../utils/generateOtp.js";
 import { saveVerificationOtp, savePasswordResetOtp, getPasswordResetOtp, deletePasswordResetOtp } from "./otp.service.js";
@@ -9,6 +9,12 @@ import { sendVerificationEmail, sendPasswordResetEmail } from "../../services/em
 import { deleteImage } from "../../services/cloudinary.service.js";
 import { AppError } from "../../utils/appError.js";
 import { issueAuthTokens, revokeUserRefreshTokens } from "./auth-token.service.js";
+import {
+  assertCanAccessStudent,
+  assertCanManageStudent,
+  getStudentScope,
+  type AccessActor,
+} from "../admin/student-access.service.js";
 
 
 async function sendOtpEmail(email: string): Promise<string> {
@@ -120,7 +126,13 @@ export async function updateUser(
   userId: string,
   data: UpdateUserInput,
   avatar?: { url: string; publicId: string },
+  actor?: AccessActor,
 ) {
+  if (!actor) {
+    throw new AppError("Authentication required", 401);
+  }
+  await assertCanAccessStudent(actor, userId);
+
   const currentUser = await db.query.users.findFirst({
     where: eq(users.id, userId),
     columns: { id: true, avatarPublicId: true },
@@ -229,7 +241,12 @@ export async function getMe(userId: string) {
 }
 
 //get all users
-export async function getAllUsers() {
+export async function getAllUsers(actor: AccessActor) {
+  if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
+    throw new AppError("You do not have permission to list users", 403);
+  }
+
+  const isAdmin = actor.role === "ADMIN";
   return db
     .select({
       id: users.id,
@@ -244,12 +261,30 @@ export async function getAllUsers() {
       updatedAt: users.updatedAt,
     })
     .from(users)
+    .where(
+      isAdmin
+        ? and(
+            eq(users.role, "STUDENT"),
+            getStudentScope(actor, users.id),
+          )
+        : undefined,
+    )
     .orderBy(users.createdAt);
 }
 
 
 
-export async function updateUserStatus(userId: string, status: UserStatus){
+export async function updateUserStatus(
+  userId: string,
+  status: UserStatus,
+  actor: AccessActor,
+) {
+  if (actor.role === "ADMIN") {
+    await assertCanManageStudent(actor, userId);
+  } else if (actor.role !== "SUPER_ADMIN") {
+    throw new AppError("You do not have permission to change user status", 403);
+  }
+
   const [updatedUser] = await db.update(users)
     .set({status, updatedAt: new Date()})
     .where(eq(users.id, userId))
@@ -275,7 +310,13 @@ export async function updateUserStatus(userId: string, status: UserStatus){
 }
 
 //Delete user 
-export async function deleteUser(userId: string){
+export async function deleteUser(userId: string, actor: AccessActor) {
+  if (actor.role === "ADMIN") {
+    await assertCanManageStudent(actor, userId);
+  } else if (actor.role !== "SUPER_ADMIN") {
+    throw new AppError("You do not have permission to delete users", 403);
+  }
+
   const [deletedUser ] = await db 
      .delete(users)
      .where(eq(users.id, userId))
@@ -294,6 +335,73 @@ export async function deleteUser(userId: string){
      await revokeUserRefreshTokens(userId);
 
      return deletedUser;
+}
+
+export async function updateUserRole(
+  userId: string,
+  role: "SUPER_ADMIN" | "ADMIN" | "STUDENT",
+  actor: AccessActor,
+) {
+  if (actor.role !== "SUPER_ADMIN") {
+    throw new AppError("Only a super admin can change user roles", 403);
+  }
+  if (actor.id === userId) {
+    throw new AppError("You cannot change your own role", 400);
+  }
+
+  const updatedUser = await db.transaction(async (tx) => {
+    const [currentUser] = await tx
+      .select({ role: users.role })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("update");
+
+    if (!currentUser) {
+      throw new AppError("User not found", 404);
+    }
+
+    const [user] = await tx
+      .update(users)
+      .set({ role, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        role: users.role,
+        status: users.status,
+        updatedAt: users.updatedAt,
+      });
+
+    if (currentUser.role === "STUDENT" && role !== "STUDENT") {
+      await tx
+        .update(adminStudentAssignments)
+        .set({ endedAt: new Date() })
+        .where(
+          and(
+            eq(adminStudentAssignments.studentId, userId),
+            isNull(adminStudentAssignments.endedAt),
+          ),
+        );
+    }
+
+    if (currentUser.role === "ADMIN" && role !== "ADMIN") {
+      await tx
+        .update(adminStudentAssignments)
+        .set({ endedAt: new Date() })
+        .where(
+          and(
+            eq(adminStudentAssignments.adminId, userId),
+            isNull(adminStudentAssignments.endedAt),
+          ),
+        );
+    }
+
+    return user;
+  });
+
+  await revokeUserRefreshTokens(userId);
+  return updatedUser;
 }
 
 //Forgot password - send reset OTP to email
