@@ -4,11 +4,22 @@ import { questionSets , users,
   exams,
   purchases,
   attempts, } from "../../db/index.js";
-import { count, eq , sql , desc, sum} from "drizzle-orm";
+import { and, count, desc, eq, sql, sum } from "drizzle-orm";
 import { payments } from "../../db/index.js";
+import { AppError } from "../../utils/appError.js";
+import { getAttemptResult } from "../attempts/attempt.service.js";
+import {
+  assertCanManageStudent,
+  getStudentScope,
+  type AccessActor,
+} from "./student-access.service.js";
 
 
-const getDashboardOverview = async () =>{
+const getDashboardOverview = async (actor: AccessActor) => {
+  assertAdmin(actor);
+    const purchaseScope = getStudentScope(actor, purchases.userId);
+    const attemptScope = getStudentScope(actor, attempts.userId);
+    const userScope = getStudentScope(actor, users.id);
     const [
     totalUsers,
     totalQuestionSets,
@@ -19,7 +30,9 @@ const getDashboardOverview = async () =>{
     totalAttempts,
     completedAttempts,
   ] = await Promise.all([
-    db.select({ count: count() }).from(users),
+    db.select({ count: count() }).from(users).where(
+      and(eq(users.role, "STUDENT"), userScope),
+    ),
 
     db.select({ count: count() }).from(questionSets),
 
@@ -27,19 +40,19 @@ const getDashboardOverview = async () =>{
 
     db.select({ count: count() }).from(exams),
 
-    db.select({ count: count() }).from(purchases),
+    db.select({ count: count() }).from(purchases).where(purchaseScope),
 
     db
       .select({ count: count() })
       .from(purchases)
-      .where(eq(purchases.status, "COMPLETED")),
+      .where(and(eq(purchases.status, "COMPLETED"), purchaseScope)),
 
-    db.select({ count: count() }).from(attempts),
+    db.select({ count: count() }).from(attempts).where(attemptScope),
 
     db
       .select({ count: count() })
       .from(attempts)
-      .where(eq(attempts.status, "COMPLETED")),
+      .where(and(eq(attempts.status, "COMPLETED"), attemptScope)),
   ]);
 
   return {
@@ -67,14 +80,17 @@ const getDashboardOverview = async () =>{
 
 }
 
-const getRevenueStatistics = async () =>{
+const getRevenueStatistics = async (actor: AccessActor) => {
+  assertAdmin(actor);
+  const scope = getStudentScope(actor, purchases.userId);
   const totalRevenue = await db
     .select({
       currency: payments.currency,
       amount: sum(payments.amount),
     })
     .from(payments)
-    .where(eq(payments.status, "SUCCESS"))
+    .innerJoin(purchases, eq(payments.purchaseId, purchases.id))
+    .where(and(eq(payments.status, "SUCCESS"), scope))
     .groupBy(payments.currency);
 
   //Total successful payments
@@ -83,7 +99,8 @@ const getRevenueStatistics = async () =>{
       total: count(),
     })
     .from(payments)
-    .where(eq(payments.status, "SUCCESS"));
+    .innerJoin(purchases, eq(payments.purchaseId, purchases.id))
+    .where(and(eq(payments.status, "SUCCESS"), scope));
 
   //Monthly revenue grouped by currency
   const month = sql<string>`to_char(${payments.paidAt}, 'YYYY-MM')`;
@@ -95,7 +112,8 @@ const getRevenueStatistics = async () =>{
       revenue: sum(payments.amount),
     })
     .from(payments)
-    .where(eq(payments.status, "SUCCESS"))
+    .innerJoin(purchases, eq(payments.purchaseId, purchases.id))
+    .where(and(eq(payments.status, "SUCCESS"), scope))
     .groupBy(month, payments.currency)
     .orderBy(month);
 
@@ -116,47 +134,65 @@ const getRevenueStatistics = async () =>{
 }
 
 //GET recent purchases 
-const getRecentPurchases = async (page =1, limit =10) =>{
+const getRecentPurchases = async (
+  actor: AccessActor,
+  page = 1,
+  limit = 10,
+) => {
+  assertAdmin(actor);
   const offset = (page - 1) * limit;
 
-  const data = await db.query.purchases.findMany({
-    limit,
-    offset,
-    orderBy: [desc(purchases.createdAt)],
-    with: {
-      user: {
-        columns: {
-          id: true,
-          name: true,
-          email: true,
+  const where = getStudentScope(actor, purchases.userId);
+  const [data, totalResult] = await Promise.all([
+    db.query.purchases.findMany({
+      where,
+      limit,
+      offset,
+      orderBy: [desc(purchases.createdAt)],
+      with: {
+        user: {
+          columns: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        questionSet: {
+          columns: {
+            id: true,
+            title: true,
+          },
         },
       },
-      questionSet: {
-        columns: {
-          id: true,
-          title: true,
-        },
-      },
-    },
-  });
+    }),
+    db.select({ total: count() }).from(purchases).where(where),
+  ]);
+  const total = totalResult[0]?.total ?? 0;
 
   return {
     data,
     pagination: {
       page,
       limit,
-      count: data.length,
+      total,
+      totalPages: Math.ceil(total / limit),
     },
   };
-
-}
+};
 
 //get recent attempts 
-const getRecentAttempts  = async (page =1 , limit =10) =>{
+const getRecentAttempts = async (
+  actor: AccessActor,
+  page = 1,
+  limit = 10,
+) => {
+  assertAdmin(actor);
     const offset = (page - 1) * limit;
+  const where = getStudentScope(actor, attempts.userId);
 
   const [data, totalResult] = await Promise.all([
     db.query.attempts.findMany({
+      where,
       limit,
       offset,
       orderBy: [desc(attempts.createdAt)],
@@ -177,7 +213,7 @@ const getRecentAttempts  = async (page =1 , limit =10) =>{
       },
     }),
 
-    db.select({ total: count() }).from(attempts),
+    db.select({ total: count() }).from(attempts).where(where),
   ]);
 
   const total = totalResult[0]?.total ?? 0;
@@ -204,7 +240,135 @@ const getRecentAttempts  = async (page =1 , limit =10) =>{
     },
   };
 
-  
 }
 
-export { getDashboardOverview, getRevenueStatistics, getRecentPurchases, getRecentAttempts }
+function assertAdmin(actor: AccessActor) {
+  if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
+    throw new AppError("You do not have permission to access admin data", 403);
+  }
+}
+
+type DashboardSection = "overview" | "revenue" | "recentPurchases" | "recentAttempts";
+
+type DashboardOptions = {
+  actor: AccessActor;
+  sections: DashboardSection[];
+  purchasesPage: number;
+  purchasesLimit: number;
+  attemptsPage: number;
+  attemptsLimit: number;
+};
+
+const getStudentPurchases = async (
+  actor: AccessActor,
+  studentId: string,
+) => {
+  assertAdmin(actor);
+  await assertCanManageStudent(actor, studentId);
+  return db.query.purchases.findMany({
+    where: eq(purchases.userId, studentId),
+    orderBy: [desc(purchases.createdAt)],
+    with: {
+      payments: true,
+      questionSet: {
+        columns: { id: true, title: true },
+      },
+    },
+  });
+};
+
+const getStudentAttempts = async (
+  actor: AccessActor,
+  studentId: string,
+  page = 1,
+  limit = 10,
+) => {
+  assertAdmin(actor);
+  await assertCanManageStudent(actor, studentId);
+  const where = eq(attempts.userId, studentId);
+  const offset = (page - 1) * limit;
+  const [data, totalResult] = await Promise.all([
+    db.query.attempts.findMany({
+      where,
+      limit,
+      offset,
+      orderBy: [desc(attempts.createdAt)],
+      with: {
+        exam: {
+          columns: { id: true, title: true },
+        },
+      },
+    }),
+    db.select({ total: count() }).from(attempts).where(where),
+  ]);
+  const total = totalResult[0]?.total ?? 0;
+
+  return {
+    data,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+};
+
+const getStudentAttemptResult = async (
+  actor: AccessActor,
+  studentId: string,
+  attemptId: string,
+) => {
+  assertAdmin(actor);
+  await assertCanManageStudent(actor, studentId);
+  return getAttemptResult(studentId, attemptId);
+};
+
+const getAdminDashboard = async ({
+  actor,
+  sections,
+  purchasesPage,
+  purchasesLimit,
+  attemptsPage,
+  attemptsLimit,
+}: DashboardOptions) => {
+  const tasks: Partial<Record<DashboardSection, Promise<unknown>>> = {};
+
+  if (sections.includes("overview")) {
+    tasks.overview = getDashboardOverview(actor);
+  }
+  if (sections.includes("revenue")) {
+    tasks.revenue = getRevenueStatistics(actor);
+  }
+  if (sections.includes("recentPurchases")) {
+    tasks.recentPurchases = getRecentPurchases(
+      actor,
+      purchasesPage,
+      purchasesLimit,
+    );
+  }
+  if (sections.includes("recentAttempts")) {
+    tasks.recentAttempts = getRecentAttempts(
+      actor,
+      attemptsPage,
+      attemptsLimit,
+    );
+  }
+
+  const entries = await Promise.all(
+    Object.entries(tasks).map(async ([key, promise]) => [key, await promise] as const),
+  );
+
+  return Object.fromEntries(entries) as {
+    overview?: Awaited<ReturnType<typeof getDashboardOverview>>;
+    revenue?: Awaited<ReturnType<typeof getRevenueStatistics>>;
+    recentPurchases?: Awaited<ReturnType<typeof getRecentPurchases>>;
+    recentAttempts?: Awaited<ReturnType<typeof getRecentAttempts>>;
+  };
+};
+
+export {
+  getDashboardOverview,
+  getRevenueStatistics,
+  getRecentPurchases,
+  getRecentAttempts,
+  getAdminDashboard,
+};
+export type { DashboardSection, DashboardOptions };
+export { getStudentPurchases, getStudentAttempts };
+export { getStudentAttemptResult };

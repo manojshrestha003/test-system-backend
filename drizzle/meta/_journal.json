@@ -29,6 +29,20 @@
       "when": 1796102772340,
       "tag": "0003_little_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796113715198,
+      "tag": "0004_sloppy_kronos",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797148941981,
+      "tag": "0005_exam_creator",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,10 @@ import { db } from "../../config/db.js";
 import { purchases, questionSets } from "../../db/index.js";
 import type { CreatePurchaseInput } from "./purchase.schema.js";
 import { AppError } from "../../utils/appError.js";
+import {
+    getStudentScope,
+    type AccessActor,
+} from "../admin/student-access.service.js";
 
 const createPurchase = async (userId: string, data: CreatePurchaseInput) => {
     const questionSet = await db.query.questionSets.findFirst({
@@ -85,8 +89,15 @@ const isUniqueViolation = (error: unknown): boolean => {
 
 
 //Get all  purchases (Admin Only)
-const getAllPurchases = async () => {
-    return db.query.purchases.findMany();
+const getAllPurchases = async (actor: AccessActor) => {
+    if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
+        throw new AppError("You do not have permission to list purchases", 403);
+    }
+
+    return db.query.purchases.findMany({
+        where: getStudentScope(actor, purchases.userId),
+        orderBy: desc(purchases.createdAt),
+    });
 }
 
 //Get all purchases made by the authenticated user, with the question set inlined

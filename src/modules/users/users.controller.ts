@@ -3,9 +3,9 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { createUserSchema, verifyEmailSchema, loginSchema, updateUserSchema, 
     userIdSchema, updateUserStatusSchema, forgotPasswordSchema, resetPasswordSchema, 
-    changePasswordSchema } from "./user.schema.js";
+    changePasswordSchema, updateUserRoleSchema } from "./user.schema.js";
 import { createUser, loginUser, updateUser, getAllUsers, updateUserStatus, 
-    deleteUser, requestPasswordReset, resetPassword, changePassword, getMe } from "./user.service.js";
+    deleteUser, requestPasswordReset, resetPassword, changePassword, getMe, updateUserRole } from "./user.service.js";
 import { verifyEmail } from "../../services/verifyEmail.service.js";
 import { uploadImage } from "../../services/cloudinary.service.js";
 import {
@@ -91,7 +91,11 @@ export async function updateUserController(req: Request, res: Response){
 
     const data = updateUserSchema.parse(req.body);
 
-    if (req.user!.id !== id && req.user!.role !== "ADMIN") {
+    if (
+        req.user!.id !== id &&
+        req.user!.role !== "ADMIN" &&
+        req.user!.role !== "SUPER_ADMIN"
+    ) {
         return res.status(403).json({
             success: false,
             message: "You are not allowed to update this user",
@@ -102,7 +106,7 @@ export async function updateUserController(req: Request, res: Response){
         ? await uploadImage(req.file.buffer, "test-system/users")
         : undefined;
 
-    const user = await updateUser(id, data, avatar);
+    const user = await updateUser(id, data, avatar, req.user);
 
     return res.status(200).json({
         success: true,
@@ -121,8 +125,8 @@ export async function getMeController(req: Request, res: Response){
     });
 }
 
-export async function getAllUsersController(_req: Request, res: Response){
-    const users = await getAllUsers();
+export async function getAllUsersController(req: Request, res: Response){
+    const users = await getAllUsers(req.user!);
 
     return res.status(200).json({
         success: true,
@@ -136,7 +140,14 @@ export async function updateUserStatusController(req: Request, res: Response){
 
     const { status } = updateUserStatusSchema.parse(req.body);
 
-    const user = await updateUserStatus(id, status);
+    if (req.user?.id === id) {
+        return res.status(400).json({
+            success: false,
+            message: "You cannot change your own account status",
+        });
+    }
+
+    const user = await updateUserStatus(id, status, req.user!);
 
     return res.status(200).json({
         success: true,
@@ -155,12 +166,25 @@ export async function deleteUserController(req: Request, res: Response){
         });
     }
 
-    const user = await deleteUser(id);
+    const user = await deleteUser(id, req.user!);
 
     return res.status(200).json({
         success: true,
         message: "User deleted successfully",
         data: { user }
+    });
+}
+
+export async function updateUserRoleController(req: Request, res: Response) {
+    const { id } = userIdSchema.parse(req.params);
+    const { role } = updateUserRoleSchema.parse(req.body);
+
+    const user = await updateUserRole(id, role, req.user!);
+
+    return res.status(200).json({
+        success: true,
+        message: "User role updated successfully",
+        data: { user },
     });
 }
 

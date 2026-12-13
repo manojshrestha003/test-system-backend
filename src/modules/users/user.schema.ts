@@ -23,8 +23,6 @@ export const createUserSchema = z.object({
     .transform((email) => email.toLowerCase()),
 
   password: passwordSchema,
-
-  role: z.enum(["ADMIN", "STUDENT"]).optional(),
 });
 
 export const updateUserSchema = z.object({
@@ -56,6 +54,10 @@ export const userIdSchema = z.object({
 
 export const updateUserStatusSchema = z.object({
   status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED"]),
+});
+
+export const updateUserRoleSchema = z.object({
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "STUDENT"]),
 });
 
 export const verifyEmailSchema = z.object({
