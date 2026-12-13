@@ -8,7 +8,7 @@ const createExamController  = async (req: Request, res: Response) =>{
         return res.status(401).json({ success: false, message: "Authentication required" });
     }
     const data = createExamSchema.parse(req.body);
-    const exam = await createExam(data, req.user.id);
+    const exam = await createExam(data, req.user);
 
     return res.status(201).json({
         success: true,
@@ -30,7 +30,7 @@ const startExamController = async (req: Request, res: Response) => {
         });
     }
 
-    const data = await startExam(userId, examId);
+    const data = await startExam(req.user!, examId);
     return res.status(200).json({
         success: true,
         message: "Exam started successfully",
@@ -43,7 +43,7 @@ const listAdminExamsController = async (req: Request, res: Response) => {
         return res.status(401).json({ success: false, message: "Authentication required" });
     }
     const { search } = examListQuerySchema.parse(req.query);
-    const exams = await listAdminExams(req.user.id, search);
+    const exams = await listAdminExams(req.user, search);
     return res.status(200).json({ success: true, data: { exams } });
 };
 
@@ -53,13 +53,13 @@ export const updateExamController = async (req: Request, res: Response) => {
     const { examId } = examIdParams.parse(req.params);
     if (!req.user) return res.status(401).json({ success: false, message: "Authentication required" });
     const changes = updateExamSchema.parse(req.body);
-    const exam = await updateExam(examId, req.user.id, changes);
+    const exam = await updateExam(examId, req.user, changes);
     return res.status(200).json({ success: true, data: exam });
 };
 
 export const deleteExamController = async (req: Request, res: Response) => {
     const { examId } = examIdParams.parse(req.params);
     if (!req.user) return res.status(401).json({ success: false, message: "Authentication required" });
-    await deleteExam(examId, req.user.id);
+    await deleteExam(examId, req.user);
     return res.status(204).end();
 };

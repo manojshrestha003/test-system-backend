@@ -1,4 +1,6 @@
-import {and, count, desc, eq, gt, ilike, ne, or, type Update} from "drizzle-orm"
+import type { AccessActor } from "../admin/student-access.service.js";
+import { categoryOwnerScope, categoryIdScope, readableSetScope } from "../admin/content-access.service.js";
+import {and, count, desc, eq, gt, ilike, ne, or} from "drizzle-orm"
 import { db } from "../../config/db.js";
 import { questionSets, categories, purchases } from "../../db/index.js";
 import { AppError } from "../../utils/appError.js";
@@ -8,17 +10,18 @@ import type { CreateQuestionSetInput, UpdateQuestionSetInput } from "./questionS
 
 
 
-const  createQuestionSet = async ( data: CreateQuestionSetInput) =>{
+const  createQuestionSet = async (actor: AccessActor, data: CreateQuestionSetInput) =>{
     //check category exists
    const category = await db.query.categories.findFirst({
     where: and (
         eq(categories.id, data.categoryId),
+        categoryOwnerScope(actor),
         eq(categories.isActive, true)
     )
    
    })
     if(!category){
-        throw new AppError("Category not found")
+        throw new AppError("Category not found", 404)
     }
 
     const existingQuestionSet = await  db.query.questionSets.findFirst({
@@ -55,8 +58,7 @@ const  createQuestionSet = async ( data: CreateQuestionSetInput) =>{
 }
 
 //Get all questionsets
-const getAllQuestionSets = async (
-  categoryId?: string,
+const getAllQuestionSets = async (actor: AccessActor, categoryId?: string,
   search?: string,
   page = 1,
   limit = 10,
@@ -78,7 +80,7 @@ const getAllQuestionSets = async (
       );
     }
 
-    const where = and(...filters);
+    const where = and(categoryOwnerScope(actor), ...filters);
     const offset = (page - 1) * limit;
     const [questionSetRows, countRows] = await Promise.all([
       db.select({
@@ -122,34 +124,32 @@ const getAllQuestionSets = async (
 
 //get questionset by id 
 
-const getQuestionSetById = async (
-  questionSetId: string,
+const getQuestionSetById = async (actor: AccessActor, questionSetId: string,
 ) => {
   const questionSet =
     await db.query.questionSets.findFirst({
       where: and(
+        readableSetScope(actor, questionSets.id),
         eq(questionSets.id, questionSetId),
         eq(questionSets.isActive, true),
       ),
     });
 
   if (!questionSet) {
-    throw new AppError(
-      "Question set not found",
-    );
+    throw new AppError("Question set not found", 404);
   }
 
   return questionSet;
 }
 
 
-const updateQuestionSet  = async (questionSetId:  string, data: UpdateQuestionSetInput) =>{
+const updateQuestionSet  = async (actor: AccessActor, questionSetId:  string, data: UpdateQuestionSetInput) =>{
      const existingQuestionSet = await db.query.questionSets.findFirst({
-      where: eq(questionSets.id, questionSetId)
+      where: and(eq(questionSets.id, questionSetId), categoryIdScope(actor, questionSets.categoryId))
      })
 
      if(!existingQuestionSet){
-       throw new AppError("Question set not found ");
+       throw new AppError("Question set not found", 404);
      }
 
      // If category is being changed,
@@ -162,13 +162,14 @@ const updateQuestionSet  = async (questionSetId:  string, data: UpdateQuestionSe
             categories.id,
             data.categoryId,
           ),
+          categoryOwnerScope(actor),
           eq(categories.isActive, true),
         ),
       });
 
     if (!category) {
       throw new AppError(
-        "Category not found or inactive",
+        "Category not found or inactive", 404,
       );
     }
   }
@@ -210,53 +211,42 @@ const updateQuestionSet  = async (questionSetId:  string, data: UpdateQuestionSe
         ...data,
         updatedAt: new Date(),
       })
-      .where(
-        eq(
-          questionSets.id,
-          questionSetId,
-        ),
-      )
+      .where(and(eq(questionSets.id, questionSetId), categoryIdScope(actor, questionSets.categoryId)))
       .returning();
 
+  if (!updatedQuestionSet) throw new AppError("Question set not found", 404);
   return updatedQuestionSet;
 
 
 }
 
 //Delete question set
-const deleteQuestionSet =  async (id: string) =>{
+const deleteQuestionSet =  async (actor: AccessActor, id: string) =>{
    const [deleted] = await db
     .delete(questionSets)
-    .where(eq(questionSets.id, id))
+    .where(and(eq(questionSets.id, id), categoryIdScope(actor, questionSets.categoryId)))
     .returning();
 
   if (!deleted) {
-    throw new AppError("Question set not found");
+    throw new AppError("Question set not found", 404);
   }
   return deleted;
 
 }
 
 
-const updateStatus  = async (questionSetId: string) =>{
+const updateStatus  = async (actor: AccessActor, questionSetId: string) =>{
   const [questionSet] = await db
     .update(questionSets)
     .set({
       isActive: false,
       updatedAt: new Date(),
     })
-    .where(
-      eq(
-        questionSets.id,
-        questionSetId,
-      ),
-    )
+    .where(and(eq(questionSets.id, questionSetId), categoryIdScope(actor, questionSets.categoryId)))
     .returning();
 
   if (!questionSet) {
-    throw new Error(
-      "Question set not found",
-    );
+    throw new AppError("Question set not found", 404);
   }
 
   return questionSet;
@@ -265,14 +255,14 @@ const updateStatus  = async (questionSetId: string) =>{
 
 //Check acces to a  particular  question set  for user 
 
-const checkQuestionSetAcces = async (userId: string, questionSetId: string) =>{
+const checkQuestionSetAcces = async (actor: AccessActor, questionSetId: string) =>{
   const now  = new Date();
 
   const purchase = await db.query.purchases.findFirst({
     where: and(
       eq(
         purchases.userId,
-        userId,
+        actor.id,
       ),
       eq(
         purchases.questionSetId,
@@ -282,6 +272,7 @@ const checkQuestionSetAcces = async (userId: string, questionSetId: string) =>{
         purchases.status,
         "COMPLETED"
       ),
+      readableSetScope(actor, purchases.questionSetId),
       gt(
         purchases.expiresAt,
         now,

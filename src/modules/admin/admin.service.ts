@@ -1,3 +1,4 @@
+import { categoryIdScope, questionSetIdScope, examScope, examIdScope } from "../admin/content-access.service.js";
 import { db } from "../../config/db.js";
 import { questionSets , users,
   questions,
@@ -17,8 +18,8 @@ import {
 
 const getDashboardOverview = async (actor: AccessActor) => {
   assertAdmin(actor);
-    const purchaseScope = getStudentScope(actor, purchases.userId);
-    const attemptScope = getStudentScope(actor, attempts.userId);
+    const purchaseScope = and(getStudentScope(actor, purchases.userId), questionSetIdScope(actor, purchases.questionSetId));
+    const attemptScope = and(getStudentScope(actor, attempts.userId), examIdScope(actor, attempts.examId));
     const userScope = getStudentScope(actor, users.id);
     const [
     totalUsers,
@@ -34,11 +35,11 @@ const getDashboardOverview = async (actor: AccessActor) => {
       and(eq(users.role, "STUDENT"), userScope),
     ),
 
-    db.select({ count: count() }).from(questionSets),
+    db.select({ count: count() }).from(questionSets).where(categoryIdScope(actor, questionSets.categoryId)),
 
-    db.select({ count: count() }).from(questions),
+    db.select({ count: count() }).from(questions).where(questionSetIdScope(actor, questions.questionSetId)),
 
-    db.select({ count: count() }).from(exams),
+    db.select({ count: count() }).from(exams).where(examScope(actor)),
 
     db.select({ count: count() }).from(purchases).where(purchaseScope),
 
@@ -82,7 +83,7 @@ const getDashboardOverview = async (actor: AccessActor) => {
 
 const getRevenueStatistics = async (actor: AccessActor) => {
   assertAdmin(actor);
-  const scope = getStudentScope(actor, purchases.userId);
+  const scope = and(getStudentScope(actor, purchases.userId), questionSetIdScope(actor, purchases.questionSetId));
   const totalRevenue = await db
     .select({
       currency: payments.currency,
@@ -142,7 +143,7 @@ const getRecentPurchases = async (
   assertAdmin(actor);
   const offset = (page - 1) * limit;
 
-  const where = getStudentScope(actor, purchases.userId);
+  const where = and(getStudentScope(actor, purchases.userId), questionSetIdScope(actor, purchases.questionSetId));
   const [data, totalResult] = await Promise.all([
     db.query.purchases.findMany({
       where,
@@ -188,7 +189,7 @@ const getRecentAttempts = async (
 ) => {
   assertAdmin(actor);
     const offset = (page - 1) * limit;
-  const where = getStudentScope(actor, attempts.userId);
+  const where = and(getStudentScope(actor, attempts.userId), examIdScope(actor, attempts.examId));
 
   const [data, totalResult] = await Promise.all([
     db.query.attempts.findMany({
@@ -266,7 +267,7 @@ const getStudentPurchases = async (
   assertAdmin(actor);
   await assertCanManageStudent(actor, studentId);
   return db.query.purchases.findMany({
-    where: eq(purchases.userId, studentId),
+    where: and(eq(purchases.userId, studentId), questionSetIdScope(actor, purchases.questionSetId)),
     orderBy: [desc(purchases.createdAt)],
     with: {
       payments: true,
@@ -285,7 +286,7 @@ const getStudentAttempts = async (
 ) => {
   assertAdmin(actor);
   await assertCanManageStudent(actor, studentId);
-  const where = eq(attempts.userId, studentId);
+  const where = and(eq(attempts.userId, studentId), examIdScope(actor, attempts.examId));
   const offset = (page - 1) * limit;
   const [data, totalResult] = await Promise.all([
     db.query.attempts.findMany({
@@ -316,7 +317,7 @@ const getStudentAttemptResult = async (
 ) => {
   assertAdmin(actor);
   await assertCanManageStudent(actor, studentId);
-  return getAttemptResult(studentId, attemptId);
+  return getAttemptResult(actor, studentId, attemptId);
 };
 
 const getAdminDashboard = async ({

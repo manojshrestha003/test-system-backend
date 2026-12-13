@@ -1,3 +1,5 @@
+import type { AccessActor } from "../admin/student-access.service.js";
+import { questionSetIdScope } from "../admin/content-access.service.js";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../config/db.js";
 
@@ -6,17 +8,15 @@ import { payments, purchases, questionSets } from "../../db/index.js";
 import type { ConfirmPaymentInput, CreatePaymentInput } from "./payment.schema.js";
 import { AppError } from "../../utils/appError.js";
 
-const createPayment  =  async (userId: string, data: CreatePaymentInput)=>{
+const createPayment  =  async (actor: AccessActor, data: CreatePaymentInput)=>{
     //find purchase belonging to user
     const purchase = await db.query.purchases.findFirst({
         where:  and(
             eq(
                 purchases.id, data.purchaseId
             ),
-            eq(
-                purchases.userId,
-                userId
-            )
+            questionSetIdScope(actor, purchases.questionSetId),
+                 eq(purchases.userId, actor.id)
         )
     })
 
@@ -67,7 +67,7 @@ const createPayment  =  async (userId: string, data: CreatePaymentInput)=>{
 }
 
 //Confirm payment
-const confirmPayment = async (userId: string, data: ConfirmPaymentInput) =>{
+const confirmPayment = async (actor: AccessActor, data: ConfirmPaymentInput) =>{
     return await db.transaction( async (tx) =>{
        //find payment
         const payment =  await tx.query.payments.findFirst({
@@ -86,10 +86,8 @@ const confirmPayment = async (userId: string, data: ConfirmPaymentInput) =>{
                    purchases.id,
                    payment.purchaseId,
                  ),
-                 eq(
-                   purchases.userId,
-                   userId,
-                 ),
+                 questionSetIdScope(actor, purchases.questionSetId),
+                 eq(purchases.userId, actor.id),
                ),
              });
        

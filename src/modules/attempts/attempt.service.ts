@@ -1,3 +1,5 @@
+import type { AccessActor } from "../admin/student-access.service.js";
+import { examScope, examIdScope, readableSetScope } from "../admin/content-access.service.js";
 import { and, eq, gt, count, desc } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { AppError } from "../../utils/appError.js";
@@ -14,12 +16,14 @@ import {
 import type { SaveAnswerInput } from "./attempt-answer.schema.js";
 
 export async function createAttempt(
-  userId: string,
+  actor: AccessActor,
   examId: string,
 ) {
+  const userId = actor.id;
   const exam =
     await db.query.exams.findFirst({
       where: and(
+        examScope(actor),
         eq(exams.id, examId),
         eq(exams.isActive, true),
       ),
@@ -66,6 +70,7 @@ export async function createAttempt(
   const existingAttempt =
     await db.query.attempts.findFirst({
       where: and(
+        examIdScope(actor, attempts.examId),
         eq(
           attempts.userId,
           userId,
@@ -111,14 +116,16 @@ export async function createAttempt(
 }
 
 export async function getAttempt(
-  userId: string,
+  actor: AccessActor,
   attemptId: string,
 ) {
+  const userId = actor.id;
   const attempt =
     await db.query.attempts.findFirst({
       where: and(
         eq(attempts.id, attemptId),
         eq(attempts.userId, userId),
+        examIdScope(actor, attempts.examId),
       ),
     });
 
@@ -141,6 +148,7 @@ export async function getAttempt(
           and(
             eq(attempts.id, attemptId),
             eq(attempts.userId, userId),
+            examIdScope(actor, attempts.examId),
           ),
         )
         .returning();
@@ -171,14 +179,16 @@ async function withAnswers<T extends typeof attempts.$inferSelect>(
 }
 
 export async function submitAttempt(
-  userId: string,
+  actor: AccessActor,
   attemptId: string,
 ) {
+  const userId = actor.id;
   const attempt =
     await db.query.attempts.findFirst({
       where: and(
         eq(attempts.id, attemptId),
         eq(attempts.userId, userId),
+        examIdScope(actor, attempts.examId),
       ),
     });
 
@@ -225,6 +235,7 @@ export async function submitAttempt(
         and(
           eq(attempts.id, attemptId),
           eq(attempts.userId, userId),
+          examIdScope(actor, attempts.examId),
           eq(attempts.status, "IN_PROGRESS"),
         ),
       )
@@ -296,6 +307,7 @@ async function gradeAttempt(attemptId: string) {
 
 //Result breakdown for an already submitted attempt, so the client can rebuild
 export async function getAttemptResult(
+  actor: AccessActor,
   userId: string,
   attemptId: string,
 ) {
@@ -303,6 +315,7 @@ export async function getAttemptResult(
     where: and(
       eq(attempts.id, attemptId),
       eq(attempts.userId, userId),
+      examIdScope(actor, attempts.examId),
     ),
   });
 
@@ -360,15 +373,17 @@ export async function getAttemptResult(
 
 //attemptes anser 
 export async function saveAnswer(
-  userId: string,
+  actor: AccessActor,
   attemptId: string,
   questionId: string,
   data: SaveAnswerInput,
 ) {
+  const userId = actor.id;
   //  Find attempt
   const attempt =
     await db.query.attempts.findFirst({
       where: and(
+        examIdScope(actor, attempts.examId),
         eq(
           attempts.id,
           attemptId,
@@ -426,6 +441,7 @@ export async function saveAnswer(
           questions.id,
           questionId,
         ),
+        readableSetScope(actor, questions.questionSetId),
         eq(
           questions.isActive,
           true,

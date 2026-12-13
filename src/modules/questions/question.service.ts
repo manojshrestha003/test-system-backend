@@ -1,4 +1,7 @@
-import { asc, eq } from "drizzle-orm";
+import type { AccessActor } from "../admin/student-access.service.js";
+import { readableSetScope, categoryIdScope, questionSetIdScope } from "../admin/content-access.service.js";
+import { AppError } from "../../utils/appError.js";
+import { and, asc, eq } from "drizzle-orm";
 
 import { db } from "../../config/db.js";
 import {
@@ -9,19 +12,14 @@ import {
 
 import type { CreateQuestionInput, UpdateQuestionInput } from "./question.schema.js";
 
-export async function createQuestion(
-  data: CreateQuestionInput,
-) {
+export async function createQuestion(actor: AccessActor, data: CreateQuestionInput) {
   const questionSet =
     await db.query.questionSets.findFirst({
-      where: eq(
-        questionSets.id,
-        data.questionSetId,
-      ),
+      where: and(eq(questionSets.id, data.questionSetId), categoryIdScope(actor, questionSets.categoryId)),
     });
 
   if (!questionSet) {
-    throw new Error("Question set not found");
+    throw new AppError("Question set not found", 404);
   }
 
   if (!questionSet.isActive) {
@@ -71,12 +69,9 @@ export async function createQuestion(
 }
 
 //get questions by question set 
-const getQuestionSetByQuestionSet = async ( questionSetId:  string)=>{
+const getQuestionSetByQuestionSet = async (actor: AccessActor, questionSetId:  string)=>{
   const questionList = await db.query.questions.findMany({
-        where: eq(
-            questions.questionSetId,
-            questionSetId
-        ),
+        where: and(eq(questions.questionSetId, questionSetId), readableSetScope(actor, questions.questionSetId)),
         with: {
             options: {
                 orderBy: asc(
@@ -91,10 +86,10 @@ const getQuestionSetByQuestionSet = async ( questionSetId:  string)=>{
 }
 
 
-const getQuestionById = async(questionId: string) =>{
+const getQuestionById = async(actor: AccessActor, questionId: string) =>{
     const question =
     await db.query.questions.findFirst({
-      where: eq(questions.id, questionId),
+      where: and(eq(questions.id, questionId), readableSetScope(actor, questions.questionSetId)),
 
       with: {
         options: {
@@ -106,7 +101,7 @@ const getQuestionById = async(questionId: string) =>{
     });
 
   if (!question) {
-    throw new Error("Question not found");
+    throw new AppError("Question not found", 404);
   }
 
   return question;
@@ -114,19 +109,7 @@ const getQuestionById = async(questionId: string) =>{
 }
 
 
-const updateQuestion = async (questionId: string, data: UpdateQuestionInput) =>{
-    const existingQuestion =
-    await db.query.questions.findFirst({
-      where: eq(
-        questions.id,
-        questionId,
-      ),
-    });
-
-  if (!existingQuestion) {
-    throw new Error("Question not found");
-  }
-
+const updateQuestion = async (actor: AccessActor, questionId: string, data: UpdateQuestionInput) =>{
   await db.transaction(async (tx) => {
     const questionUpdates = {
       ...(data.questionText !== undefined && {
@@ -152,15 +135,12 @@ const updateQuestion = async (questionId: string, data: UpdateQuestionInput) =>{
         .update(questions)
         .set(questionUpdates)
         .where(
-          eq(
-            questions.id,
-            questionId,
-          ),
+          and(eq(questions.id, questionId), questionSetIdScope(actor, questions.questionSetId)),
         )
         .returning();
 
     if (!updatedQuestion) {
-      throw new Error("Question could not be updated");
+      throw new AppError("Question not found", 404);
     }
 
     // Replace options if provided
@@ -191,14 +171,14 @@ const updateQuestion = async (questionId: string, data: UpdateQuestionInput) =>{
 
   });
 
-  return getQuestionById(questionId);
+  return getQuestionById(actor, questionId);
 
 }
 
 
 
 //Deactivate
-const deactivateQuestion =  async (questionId: string) =>{
+const deactivateQuestion =  async (actor: AccessActor, questionId: string) =>{
     const [question] = await db
     .update(questions)
     .set({
@@ -206,17 +186,12 @@ const deactivateQuestion =  async (questionId: string) =>{
       updatedAt: new Date(),
     })
     .where(
-      eq(
-        questions.id,
-        questionId,
-      ),
+      and(eq(questions.id, questionId), questionSetIdScope(actor, questions.questionSetId)),
     )
     .returning();
 
   if (!question) {
-    throw new Error(
-      "Question not found",
-    );
+    throw new AppError("Question not found", 404);
   }
 
   return question;

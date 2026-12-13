@@ -29,7 +29,7 @@ export async function createQuestionController(
     createQuestionSchema.parse(req.body);
 
   const result =
-    await createQuestion(data);
+    await createQuestion(req.user!, data);
 
   return res.status(201).json({
     success: true,
@@ -46,7 +46,7 @@ export async function getQuestionsByQuestionSetController(
     questionSetIdParamSchema.parse(req.params);
 
   const questions =
-    await getQuestionSetByQuestionSet(
+    await getQuestionSetByQuestionSet(req.user!,
       questionSetId,
     );
 
@@ -64,7 +64,7 @@ export async function getQuestionByIdController(
   const { questionId } =
     questionIdParamSchema.parse(req.params);
 
-  const question = await getQuestionById(questionId);
+  const question = await getQuestionById(req.user!, questionId);
 
   return res.status(200).json({
     success: true,
@@ -81,7 +81,7 @@ export async function updateQuestionController(
     questionIdParamSchema.parse(req.params);
   const data = updateQuestionSchema.parse(req.body);
 
-  const question = await updateQuestion(questionId, data);
+  const question = await updateQuestion(req.user!, questionId, data);
 
   return res.status(200).json({
     success: true,
@@ -90,13 +90,13 @@ export async function updateQuestionController(
   });
 }
 
-//Deactivate questions 
+//Deactivate questions
 
 const deactivateQuestionController = async (req: Request, res: Response) =>{
   const { questionId } =
     questionIdParamSchema.parse(req.params);
 
-  const question = await deactivateQuestion(questionId);
+  const question = await deactivateQuestion(req.user!, questionId);
   return res.status(200).json({
     success: true,
     message:

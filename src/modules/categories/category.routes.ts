@@ -13,7 +13,7 @@ import { authorize } from "../../middlewares/authorize.middleware.js";
 const router = Router();
 
 router.get("/", authenticate, getAllCategoriesController);
-router.get("/:id", getCategoryByIdController);
+router.get("/:id", authenticate, getCategoryByIdController);
 router.post("/", authenticate,  authorize("ADMIN"), createCategoryController);
 router.patch("/:id",authenticate, authorize("ADMIN") ,updateCategoryController);
 router.delete("/:id", authenticate,  authorize("ADMIN"), deleteCategoryController);

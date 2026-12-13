@@ -41,8 +41,7 @@ export async function createAttemptController(
   }
 
   const attempt =
-    await createAttempt(
-      userId,
+    await createAttempt(req.user!,
       examId,
     );
 
@@ -67,7 +66,7 @@ export async function getAttemptController(
     });
   }
 
-  const attempt = await getAttempt(userId, attemptId);
+  const attempt = await getAttempt(req.user!, attemptId);
 
   return res.status(200).json({
     success: true,
@@ -90,7 +89,7 @@ export async function submitAttemptController(
     });
   }
 
-  const result = await submitAttempt(userId, attemptId);
+  const result = await submitAttempt(req.user!, attemptId);
 
   return res.status(200).json({
     success: true,
@@ -113,7 +112,7 @@ export async function getAttemptResultController(
     });
   }
 
-  const data = await getAttemptResult(userId, attemptId);
+  const data = await getAttemptResult(req.user!, userId, attemptId);
 
   return res.status(200).json({
     success: true,
@@ -138,8 +137,7 @@ export async function saveAnswerController(
     });
   }
 
-  const answer = await saveAnswer(
-    userId,
+  const answer = await saveAnswer(req.user!,
     attemptId,
     questionId,
     { selectedOptionId },

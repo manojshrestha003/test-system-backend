@@ -43,6 +43,20 @@
       "when": 1797148941981,
       "tag": "0005_exam_creator",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797171916085,
+      "tag": "0006_category_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797173284305,
+      "tag": "0007_student_invitations",
+      "breakpoints": true
     }
   ]
 }

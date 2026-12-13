@@ -15,7 +15,7 @@ const createPaymentController = async (req: Request, res: Response) => {
         });
     }
 
-    const payment = await createPayment(userId, data);
+    const payment = await createPayment(req.user!, data);
 
     return res.status(201).json({
         success: true,
@@ -41,8 +41,7 @@ const data =
   }
 
   const result =
-    await confirmPayment(
-      userId,
+    await confirmPayment(req.user!,
       data,
     );
 

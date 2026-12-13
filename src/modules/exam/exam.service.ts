@@ -1,3 +1,5 @@
+import type { AccessActor } from "../admin/student-access.service.js";
+import { readableSetScope, categoryIdScope, examScope, questionSetIdScope } from "../admin/content-access.service.js";
 import { and, count, eq, gt, ilike, or } from "drizzle-orm";
 
 import { db } from "../../config/db.js";
@@ -6,9 +8,10 @@ import { exams, purchases, questionSets, questions } from "../../db/index.js";
 import type { CreateExamInput, UpdateExamInput } from "./exam.schema.js";
 import { AppError } from "../../utils/appError.js";
 
-const validateQuestionCount = async (questionSetId: string, totalQuestions: number, connection: Pick<typeof db, "select" | "query">) => {
+const validateQuestionCount = async (actor: AccessActor, questionSetId: string, totalQuestions: number, connection: Pick<typeof db, "select" | "query">) => {
     const questionSet = await connection.query.questionSets.findFirst({
         where: and(
+            categoryIdScope(actor, questionSets.categoryId),
             eq(
                 questionSets.id,
                 questionSetId
@@ -57,12 +60,12 @@ const validateMarks = (passingMarks: string, totalMarks: string) => {
 
 };
 
-const createExam = async (data: CreateExamInput, adminId: string) => {
-   await validateQuestionCount(data.questionSetId, data.totalQuestions, db);
+const createExam = async (data: CreateExamInput, actor: AccessActor) => {
+   await validateQuestionCount(actor, data.questionSetId, data.totalQuestions, db);
    validateMarks(data.passingMarks, data.totalMarks);
    const [exam] = await db.insert(exams)
           .values({
-            createdBy: adminId,
+            createdBy: actor.id,
             questionSetId: data.questionSetId,
             title: data.title,
             description: data.description,
@@ -78,10 +81,11 @@ const createExam = async (data: CreateExamInput, adminId: string) => {
 
 }
 
-const startExam  = async (userId: string, examId: string) =>{
+const startExam  = async (actor: AccessActor, examId: string) =>{
     //find active exam
     const exam  = await db.query.exams.findFirst({
         where: and (
+            examScope(actor),
             eq(
                 exams.id, examId
             ),
@@ -101,7 +105,7 @@ const startExam  = async (userId: string, examId: string) =>{
         where:  and (
             eq(
                 purchases.userId,
-                userId
+                actor.id
             ),
             eq(
                 purchases.questionSetId,
@@ -231,14 +235,15 @@ const startExam  = async (userId: string, examId: string) =>{
 
 //List the active exams available for a question set the student has paid access to
 const getExamsByQuestionSet = async (
-  userId: string,
+  actor: AccessActor,
   questionSetId: string,
 ) => {
   const now = new Date();
 
   const purchase = await db.query.purchases.findFirst({
     where: and(
-      eq(purchases.userId, userId),
+      eq(purchases.userId, actor.id),
+      readableSetScope(actor, purchases.questionSetId),
       eq(purchases.questionSetId, questionSetId),
       eq(purchases.status, "COMPLETED"),
       gt(purchases.expiresAt, now),
@@ -255,36 +260,37 @@ const getExamsByQuestionSet = async (
   return db.query.exams.findMany({
     where: and(
       eq(exams.questionSetId, questionSetId),
+      examScope(actor),
       eq(exams.isActive, true),
     ),
     orderBy: (exams, { asc }) => [asc(exams.createdAt)],
   });
 };
 
-const listAdminExams = (adminId: string, search?: string) => {
+const listAdminExams = (actor: AccessActor, search?: string) => {
     let searchFilter;
     if (search) {
         const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
         searchFilter = or(ilike(exams.title, pattern), ilike(exams.description, pattern));
     }
     return db.query.exams.findMany({
-        where: and(eq(exams.createdBy, adminId), eq(exams.isActive, true), searchFilter),
+        where: and(eq(exams.createdBy, actor.id), questionSetIdScope(actor, exams.questionSetId), eq(exams.isActive, true), searchFilter),
         orderBy: (exams, { desc }) => [desc(exams.createdAt), desc(exams.id)],
     });
 };
 
-const activeOwnedExam = (examId: string, adminId: string) =>
-    and(eq(exams.id, examId), eq(exams.createdBy, adminId), eq(exams.isActive, true));
+const activeOwnedExam = (examId: string, actor: AccessActor) =>
+    and(eq(exams.id, examId), eq(exams.createdBy, actor.id), questionSetIdScope(actor, exams.questionSetId), eq(exams.isActive, true));
 
-const updateExam = (examId: string, adminId: string, changes: UpdateExamInput) =>
+const updateExam = (examId: string, actor: AccessActor, changes: UpdateExamInput) =>
     db.transaction(async tx => {
-        const where = activeOwnedExam(examId, adminId);
+        const where = activeOwnedExam(examId, actor);
         const [exam] = await tx.select().from(exams).where(where).for("update");
         if (!exam) throw new AppError("Exam not found", 404);
 
         validateMarks(changes.passingMarks ?? exam.passingMarks, changes.totalMarks ?? exam.totalMarks);
         if (changes.questionSetId !== undefined || changes.totalQuestions !== undefined) {
-            await validateQuestionCount(changes.questionSetId ?? exam.questionSetId,
+            await validateQuestionCount(actor, changes.questionSetId ?? exam.questionSetId,
                 changes.totalQuestions ?? exam.totalQuestions, tx);
         }
         const [updated] = await tx.update(exams).set({ ...changes, updatedAt: new Date() })
@@ -292,9 +298,9 @@ const updateExam = (examId: string, adminId: string, changes: UpdateExamInput) =
         return updated;
     });
 
-const deleteExam = async (examId: string, adminId: string) => {
+const deleteExam = async (examId: string, actor: AccessActor) => {
     const [deleted] = await db.update(exams).set({ isActive: false, updatedAt: new Date() })
-        .where(activeOwnedExam(examId, adminId)).returning({ id: exams.id });
+        .where(activeOwnedExam(examId, actor)).returning({ id: exams.id });
     if (!deleted) throw new AppError("Exam not found", 404);
 };
 
