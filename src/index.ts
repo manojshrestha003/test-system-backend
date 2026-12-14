@@ -15,6 +15,7 @@ import { env } from "./config/env.js";
 import { redis } from "./config/redis.js";
 import { AppError } from "./utils/appError.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
+import superAdminRoutes from "./modules/super-admin/super-admin.routes.js";
 import aiRoutes from "./modules/ai/ai.route.js";
 import notificationRoutes from "./modules/notification/notification.routes.js";
 
@@ -45,6 +46,7 @@ app.use((req, _res, next) => {
 
 /* Routes */
 app.use("/api/v3/auth", userRoutes);
+app.use("/api/v3/super-admin/admin-invitations", superAdminRoutes);
 app.use("/api/v3/categories", categoryRoutes);
 app.use("/api/v3/question-sets", questionSetRoutes)
 app.use("/api/v3/questions", questionRoutes);

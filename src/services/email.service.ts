@@ -85,3 +85,12 @@ export async function sendStudentInvitationEmail(email: string, adminName: strin
     text: `${adminName} invited you to register as their student. Open ${link.href} and verify your email within seven days to join.`,
   });
 }
+
+export async function sendAdminInvitationEmail(email: string, token: string) {
+  const link = new URL("/auth/register", env.CORS_ORIGIN);
+  link.hash = new URLSearchParams({ adminInvitation: token, email }).toString();
+  await transporter.sendMail({
+    from: env.EMAIL_FROM, to: email, subject: "Administrator invitation",
+    text: `You have been invited to join Test System as an administrator. Set up your account within seven days at ${link.href}`,
+  });
+}

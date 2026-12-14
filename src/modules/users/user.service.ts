@@ -241,14 +241,20 @@ export async function getMe(userId: string) {
 }
 
 //get all users
-export async function getAllUsers(actor: AccessActor) {
+export async function getAllUsers(actor: AccessActor, role?: typeof users.$inferSelect.role) {
   if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
     throw new AppError("You do not have permission to list users", 403);
   }
 
   const isAdmin = actor.role === "ADMIN";
+  if (isAdmin && role && role !== "STUDENT") {
+    throw new AppError("Only a super admin can list administrators", 403);
+  }
   return db
     .select({
+      ...(role === "ADMIN" && { assignedStudentCount: db.$count(adminStudentAssignments, and(
+        eq(adminStudentAssignments.adminId, users.id), isNull(adminStudentAssignments.endedAt),
+      )) }),
       id: users.id,
       name: users.name,
       email: users.email,
@@ -267,7 +273,7 @@ export async function getAllUsers(actor: AccessActor) {
             eq(users.role, "STUDENT"),
             getStudentScope(actor, users.id),
           )
-        : undefined,
+        : role && eq(users.role, role),
     )
     .orderBy(users.createdAt);
 }
