@@ -2,6 +2,7 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { apiLimiter } from "./middlewares/rateLimit.js";
 import { ZodError } from "zod";
 import userRoutes from "./modules/users/user.routes.js";
 import categoryRoutes from "./modules/categories/category.routes.js";
@@ -32,8 +33,11 @@ app.use(
   cors({
     origin: env.CORS_ORIGIN,
     credentials: true,
+    exposedHeaders: ["RateLimit", "RateLimit-Policy", "Retry-After"],
   }),
 );
+
+app.use("/api/v3", apiLimiter);
 
 /* Body parsers */
 app.use(express.json());

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { inviteStudent } from "./invitations.service.js";
 import { Router } from "express";
+import { invitationLimiter } from "../../middlewares/rateLimit.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { authorize } from "../../middlewares/authorize.middleware.js";
 import {
@@ -28,7 +29,7 @@ router.get("/recent-attempts", authenticate, authorize(...admins), recentAttempt
 router.get("/students/:studentId/purchases", authenticate, authorize(...admins), studentPurchasesController);
 router.get("/students/:studentId/attempts", authenticate, authorize(...admins), studentAttemptsController);
 router.get("/students/:studentId/attempts/:attemptId/result", authenticate, authorize(...admins), studentAttemptResultController);
-router.post("/students/invitations", authenticate, authorize("ADMIN"), async (req, res) => {
+router.post("/students/invitations", authenticate, authorize("ADMIN"), invitationLimiter, async (req, res) => {
   const email = z.string().trim().email().max(255).toLowerCase().parse(req.body?.email);
   await inviteStudent(req.user!.id, email);
   res.status(201).json({ success: true, message: "Invitation sent" });
