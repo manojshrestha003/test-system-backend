@@ -14,21 +14,21 @@ export async function verifyEmail(email: string, otp: string, invitationToken?: 
     })
 
     if(!user){
-        throw new Error("User not found");
+        throw new AppError("User not found", 404);
     }
 
     if(user.emailVerified){
-        throw new Error("Email already verified");
+        throw new AppError("Email already verified", 409);
     }
     
     const storedOtp = await getVerificationOtp(email);
 
     if(!storedOtp){
-        throw new Error("Otp expired or does not exist ");
+        throw new AppError("OTP expired or does not exist");
     }
 
     if(storedOtp !==otp){
-        throw new Error("Envalid otp")
+        throw new AppError("Invalid OTP");
 
     }
     const verified = await db.transaction(async tx => {

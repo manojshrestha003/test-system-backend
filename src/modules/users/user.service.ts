@@ -31,7 +31,7 @@ export async function createUser(data: CreateUserInput) {
 
   if (existingUser) {
     if (existingUser.emailVerified) {
-      throw new Error("User with this email already exists");
+      throw new AppError("User with this email already exists", 409);
     }
 
     await sendOtpEmail(data.email);
@@ -76,19 +76,8 @@ export async function loginUser(data:  LoginInput){
   const user  = await db.query.users.findFirst({
     where: eq(users.email, data.email)
   })
-  if(!user){
-    throw new Error("Invalid email or password");
-  }
-
-  //check email verification
-  if(!user.emailVerified){
-    throw new Error("Please verify your  email before logging in ")
-  }
-
-  if(user.status!== "ACTIVE"){
-    throw new Error(
-      "Your account is not active",
-    );
+  if (!user) {
+    throw new AppError("Invalid email or password", 401);
   }
 
   if (user.passwordHash.startsWith("$argon2")) {
@@ -99,8 +88,16 @@ export async function loginUser(data:  LoginInput){
   }
 
   const passwordValid = await bcrypt.compare(data.password, user.passwordHash);
-  if(!passwordValid){
-    throw new Error("Invalid email or password");
+  if (!passwordValid) {
+    throw new AppError("Invalid email or password", 401);
+  }
+
+  if (!user.emailVerified) {
+    throw new AppError("Please verify your email before logging in", 403);
+  }
+
+  if (user.status !== "ACTIVE") {
+    throw new AppError("Your account is not active", 403);
   }
 
   const tokens = await issueAuthTokens(user);
@@ -153,9 +150,7 @@ export async function updateUser(
       });
 
     if (existingUser) {
-      throw new Error(
-        "User with this email already exists",
-      );
+      throw new AppError("User with this email already exists", 409);
     }
   }
 
@@ -170,9 +165,7 @@ export async function updateUser(
       });
 
     if (existingUser) {
-      throw new Error(
-        "User with this phone already exists",
-      );
+      throw new AppError("User with this phone already exists", 409);
     }
   }
 
@@ -305,7 +298,7 @@ export async function updateUserStatus(
     })
 
     if(!updatedUser){
-      throw new Error("User not found ");
+      throw new AppError("User not found", 404);
     }
 
     if (status !== "ACTIVE") {
@@ -334,7 +327,7 @@ export async function deleteUser(userId: string, actor: AccessActor) {
      });
 
      if(!deletedUser){
-      throw new Error("User not found");
+      throw new AppError("User not found", 404);
       
      }
 

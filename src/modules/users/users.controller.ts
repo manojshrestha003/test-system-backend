@@ -126,7 +126,7 @@ export async function getMeController(req: Request, res: Response){
 }
 
 export async function getAllUsersController(req: Request, res: Response){
-    const role = updateUserRoleSchema.shape.role.optional().parse(req.query.role);
+    const { role } = updateUserRoleSchema.partial().parse(req.query);
     const users = await getAllUsers(req.user!, role);
 
     return res.status(200).json({

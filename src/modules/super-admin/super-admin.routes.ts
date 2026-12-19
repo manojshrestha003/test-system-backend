@@ -11,10 +11,8 @@ import {
 const router = Router();
 
 router.post("/accept", acceptInvitationController);
-
-router.use(authenticate, authorize("SUPER_ADMIN"));
-router.get("/", listInvitationController);
-router.post("/", inviteAdminController);
-router.delete("/:id", revokeInvitationController);
+router.get("/", authenticate, authorize("SUPER_ADMIN"), listInvitationController);
+router.post("/",authenticate , authorize("SUPER_ADMIN"), inviteAdminController);
+router.delete("/:id", authenticate, authorize("SUPER_ADMIN"), revokeInvitationController);
 
 export default router;

@@ -23,9 +23,7 @@ export async function createQuestion(actor: AccessActor, data: CreateQuestionInp
   }
 
   if (!questionSet.isActive) {
-    throw new Error(
-      "Cannot add question to an inactive question set",
-    );
+    throw new AppError("Cannot add question to an inactive question set", 409);
   }
 
   const result = await db.transaction(
