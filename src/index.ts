@@ -2,6 +2,7 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { apiLimiter } from "./middlewares/rateLimit.js";
 import { ZodError } from "zod";
 import userRoutes from "./modules/users/user.routes.js";
 import categoryRoutes from "./modules/categories/category.routes.js";
@@ -32,8 +33,11 @@ app.use(
   cors({
     origin: env.CORS_ORIGIN,
     credentials: true,
+    exposedHeaders: ["RateLimit", "RateLimit-Policy", "Retry-After"],
   }),
 );
+
+app.use("/api/v3", apiLimiter);
 
 /* Body parsers */
 app.use(express.json());
@@ -60,18 +64,24 @@ app.use("/api/v3/notifications", notificationRoutes)
 
 /* Error handler */
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
-
   if (err instanceof ZodError) {
+    const issue = err.issues[0];
     return res.status(400).json({
       success: false,
-      message: "Invalid request data",
+      message: issue?.path.length
+        ? `${issue.path.join(".")}: ${issue.message}`
+        : issue?.message ?? "Invalid request data",
       errors: err.flatten().fieldErrors,
     });
   }
 
+  if (err instanceof SyntaxError && "type" in err && err.type === "entity.parse.failed") {
+    return res.status(400).json({ success: false, message: "Invalid JSON in request body" });
+  }
+
   const isAppError = err instanceof AppError;
   const statusCode = isAppError ? err.statusCode : 500;
+  if (statusCode >= 500) console.error(err);
   const message = isAppError ? err.message : "Internal Server Error";
   return res.status(statusCode).json({
     success: false,
