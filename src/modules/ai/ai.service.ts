@@ -69,6 +69,13 @@ export async function generateQuestions({
         message: error.message,
       });
 
+      if (error.status === 503) {
+        throw new AppError(
+          "AI service is temporarily busy. Please try again in a few seconds.",
+          503,
+        );
+      }
+
       if (error.status === 401) {
         throw new AppError(
           "Gemini rejected the API key. Verify GEMINI_API_KEY.",
